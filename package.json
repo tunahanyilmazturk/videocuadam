@@ -1,0 +1,37 @@
+{
+  "name": "physics-video-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion + Three.js + Rapier tabanli otomatik 3D fizik simulasyonu video uretim motoru",
+  "type": "module",
+  "scripts": {
+    "setup:assets": "tsx scripts/setup-assets.ts",
+    "postinstall": "tsx scripts/setup-assets.ts",
+    "bake": "tsx scripts/produce.ts --no-render",
+    "produce": "tsx scripts/produce.ts",
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "@fontsource/bebas-neue": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@react-three/fiber": "9.8.2",
+    "@remotion/bundler": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "@remotion/three": "4.0.548",
+    "flag-icons": "7.6.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/three": "0.187.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

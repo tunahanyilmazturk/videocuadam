@@ -1,0 +1,106 @@
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/inter/800.css";
+import "@fontsource/inter/900.css";
+import "@fontsource/bebas-neue/400.css";
+import { ThreeCanvas } from "@remotion/three";
+import React, { useMemo } from "react";
+import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { MeshPhysicalMaterial } from "three";
+import { simTimeAt } from "../../../core/timeline";
+import { rankAt } from "../run";
+import { Celebration3D } from "./Celebration3D";
+import { CelebrationHud, RaceHud } from "./Hud";
+import { loadFlagTextures, loadRun, useAsset, waitForFonts } from "./loaders";
+import { MaterialLibrary } from "./materials";
+import { Atmosphere, CameraRig, camFocus, Dust, Lights, Marbles, Track } from "./RaceScene";
+
+export type MarbleRaceProps = { runId: string };
+
+export const MarbleRace: React.FC<MarbleRaceProps> = ({ runId }) => {
+  const loaded = useAsset("run verisi", () => loadRun(runId), [runId]);
+  const textures = useAsset(
+    "bayraklar + fontlar",
+    async () => {
+      const l = await loadRun(runId);
+      const [tex] = await Promise.all([loadFlagTextures(l.run.countries), waitForFonts()]);
+      return tex;
+    },
+    [runId],
+  );
+  if (!loaded || !textures) return <AbsoluteFill style={{ background: "#000" }} />;
+  return <Scene loaded={loaded} textures={textures} />;
+};
+
+const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>; textures: Awaited<ReturnType<typeof loadFlagTextures>> }> = ({ loaded, textures }) => {
+  const frame = useCurrentFrame();
+  const { width, height, fps } = useVideoConfig();
+  const { run, camera, sampler } = loaded;
+  const { t, part } = simTimeAt(run.timeline, frame / fps);
+  const sample = sampler.at(t);
+  const order = rankAt(sample.s, run.finishTimes, t);
+
+  const lib = useMemo(() => new MaterialLibrary(run.palette), [run]);
+  const marbleMats = useMemo(
+    () =>
+      textures.map(
+        (tex) =>
+          new MeshPhysicalMaterial({
+            map: tex,
+            roughness: 0.14,
+            metalness: 0.02,
+            clearcoat: 1,
+            clearcoatRoughness: 0.04,
+            envMapIntensity: 1.2,
+          }),
+      ),
+    [textures],
+  );
+
+  const celebrating = part.phase === "celebration";
+  const celTime = celebrating ? frame / fps - part.videoStart : 0;
+  const podium = run.finishTimes
+    .map((ft, m) => ({ ft, m }))
+    .filter((x) => x.ft != null)
+    .sort((a, b) => a.ft! - b.ft!);
+  const focus = camFocus(camera, frame);
+
+  return (
+    <AbsoluteFill style={{ background: run.palette.skyBottom }}>
+      <ThreeCanvas
+        width={width}
+        height={height}
+        shadows="percentage"
+        dpr={1}
+        gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+        camera={{ fov: 42, near: 0.05, far: 900, position: [0, 5, 10] }}
+      >
+        {celebrating ? (
+          <Celebration3D
+            palette={run.palette}
+            time={celTime}
+            seed={run.seed}
+            winnerMat={marbleMats[run.winner]}
+            secondMat={podium[1] ? marbleMats[podium[1].m] : undefined}
+            thirdMat={podium[2] ? marbleMats[podium[2].m] : undefined}
+          />
+        ) : (
+          <>
+            <Atmosphere palette={run.palette} />
+            <Lights palette={run.palette} focus={focus} />
+            <Track run={run} t={t} lib={lib} />
+            <Marbles run={run} sample={sample} materials={marbleMats} leader={order[0]} frame={frame} />
+            <Dust run={run} frame={frame} color={run.palette.neon} />
+            <CameraRig camera={camera} frame={frame} />
+          </>
+        )}
+      </ThreeCanvas>
+      {celebrating ? (
+        <CelebrationHud run={run} time={celTime} fps={fps} />
+      ) : (
+        <RaceHud run={run} sampler={sampler} frame={frame} fps={fps} t={t} phase={part.phase} order={order} s={sample.s} />
+      )}
+      <Audio src={staticFile(run.files.audio)} />
+    </AbsoluteFill>
+  );
+};

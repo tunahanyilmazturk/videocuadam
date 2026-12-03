@@ -1,0 +1,15 @@
+{
+  "video": { "targetDuration": 28 },
+  "marble-race": {
+    "marbleCount": 12,
+    "countries": ["tr", "de", "fr", "it", "es", "gb", "us", "br", "ar", "jp", "kr", "nl"],
+    "palette": "sunset",
+    "track": {
+      "required": ["funnel", "hammers", "pegDrop", "spiral"],
+      "weights": { "jump": 2, "spinners": 1.5, "tunnel": 0.5 }
+    },
+    "physics": { "gravity": 24, "marbleRestitution": 0.5 },
+    "camera": { "distanceScale": 1.6 },
+    "audio": { "music": 0.3 }
+  }
+}

@@ -1,0 +1,51 @@
+/** Yarisabilecek ulke havuzu. iso2 kodu flag-icons SVG dosya adidir (public/flags/<iso2>.svg). */
+export type Country = { iso2: string; code: string; name: string; accent: string };
+
+export const COUNTRIES: Country[] = [
+  { iso2: "tr", code: "TUR", name: "Türkiye", accent: "#e30a17" },
+  { iso2: "us", code: "USA", name: "United States", accent: "#3c3b6e" },
+  { iso2: "br", code: "BRA", name: "Brazil", accent: "#009c3b" },
+  { iso2: "jp", code: "JPN", name: "Japan", accent: "#bc002d" },
+  { iso2: "de", code: "GER", name: "Germany", accent: "#ffce00" },
+  { iso2: "fr", code: "FRA", name: "France", accent: "#0055a4" },
+  { iso2: "gb", code: "GBR", name: "United Kingdom", accent: "#012169" },
+  { iso2: "it", code: "ITA", name: "Italy", accent: "#008c45" },
+  { iso2: "es", code: "ESP", name: "Spain", accent: "#aa151b" },
+  { iso2: "ar", code: "ARG", name: "Argentina", accent: "#74acdf" },
+  { iso2: "ca", code: "CAN", name: "Canada", accent: "#d52b1e" },
+  { iso2: "mx", code: "MEX", name: "Mexico", accent: "#006847" },
+  { iso2: "kr", code: "KOR", name: "South Korea", accent: "#0047a0" },
+  { iso2: "in", code: "IND", name: "India", accent: "#ff9933" },
+  { iso2: "cn", code: "CHN", name: "China", accent: "#de2910" },
+  { iso2: "au", code: "AUS", name: "Australia", accent: "#00008b" },
+  { iso2: "nl", code: "NED", name: "Netherlands", accent: "#ae1c28" },
+  { iso2: "pt", code: "POR", name: "Portugal", accent: "#046a38" },
+  { iso2: "se", code: "SWE", name: "Sweden", accent: "#006aa7" },
+  { iso2: "no", code: "NOR", name: "Norway", accent: "#ba0c2f" },
+  { iso2: "ch", code: "SUI", name: "Switzerland", accent: "#d52b1e" },
+  { iso2: "pl", code: "POL", name: "Poland", accent: "#dc143c" },
+  { iso2: "ua", code: "UKR", name: "Ukraine", accent: "#0057b7" },
+  { iso2: "gr", code: "GRE", name: "Greece", accent: "#0d5eaf" },
+  { iso2: "eg", code: "EGY", name: "Egypt", accent: "#ce1126" },
+  { iso2: "za", code: "RSA", name: "South Africa", accent: "#007749" },
+  { iso2: "ng", code: "NGA", name: "Nigeria", accent: "#008751" },
+  { iso2: "ma", code: "MAR", name: "Morocco", accent: "#c1272d" },
+  { iso2: "sa", code: "KSA", name: "Saudi Arabia", accent: "#006c35" },
+  { iso2: "id", code: "INA", name: "Indonesia", accent: "#ce1126" },
+  { iso2: "be", code: "BEL", name: "Belgium", accent: "#fdda24" },
+  { iso2: "hr", code: "CRO", name: "Croatia", accent: "#171796" },
+  { iso2: "dk", code: "DEN", name: "Denmark", accent: "#c8102e" },
+  { iso2: "fi", code: "FIN", name: "Finland", accent: "#002f6c" },
+  { iso2: "ie", code: "IRL", name: "Ireland", accent: "#169b62" },
+  { iso2: "nz", code: "NZL", name: "New Zealand", accent: "#00247d" },
+  { iso2: "co", code: "COL", name: "Colombia", accent: "#fcd116" },
+  { iso2: "cl", code: "CHI", name: "Chile", accent: "#d52b1e" },
+  { iso2: "vn", code: "VIE", name: "Vietnam", accent: "#da251d" },
+  { iso2: "th", code: "THA", name: "Thailand", accent: "#2d2a4a" },
+];
+
+export const countryByIso = (iso2: string): Country => {
+  const c = COUNTRIES.find((x) => x.iso2 === iso2.toLowerCase());
+  if (!c) throw new Error(`Bilinmeyen ulke: ${iso2}`);
+  return c;
+};

@@ -1,0 +1,6 @@
+{
+  "marble-race": {
+    "palette": "midnight",
+    "track": { "segments": ["spinners", "funnel", "turn", "hammers", "tunnel", "pegDrop", "jump", "spiral"] }
+  }
+}
