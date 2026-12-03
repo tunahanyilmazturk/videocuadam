@@ -104,6 +104,8 @@ export type MarbleRaceConfig = {
   marbleCount: number;
   /** sabit ulke listesi (iso2). Bos ise seed ile havuzdan secilir. */
   countries: string[];
+  /** her yarista mutlaka yer alacak ulkeler (iso2). Kazanma sansini degistirmez. */
+  mustInclude: string[];
   track: {
     width: number;
     wallHeight: number;
@@ -156,6 +158,7 @@ export type MarbleRaceConfig = {
 export const DEFAULT_CONFIG: MarbleRaceConfig = {
   marbleCount: 16,
   countries: [],
+  mustInclude: ["tr"],
   track: {
     width: 2.6,
     wallHeight: 0.55,

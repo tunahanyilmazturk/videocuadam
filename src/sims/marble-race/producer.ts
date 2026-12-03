@@ -28,7 +28,11 @@ export const marbleRaceProducer: SimulationProducer<MarbleRaceConfig> = {
     const N = cfg.marbleCount;
 
     const palette = cfg.palette === "auto" ? PALETTES[rng.pick(Object.keys(PALETTES) as PaletteName[])] : PALETTES[cfg.palette];
-    const countries = cfg.countries.length ? cfg.countries.slice(0, N).map(countryByIso) : rng.fork("countries").shuffle(COUNTRIES).slice(0, N);
+    // zorunlu ulkeler her zaman yarisir; kalan yerler seed ile secilir
+    const must = cfg.mustInclude.map(countryByIso);
+    const isMust = (iso: string) => must.some((m) => m.iso2 === iso);
+    const pool = cfg.countries.length ? cfg.countries.map(countryByIso) : rng.fork("countries").shuffle(COUNTRIES);
+    const countries = [...must, ...pool.filter((c) => !isMust(c.iso2))].slice(0, N);
     if (countries.length < N) throw new Error(`${N} yarisci icin yeterli ulke yok`);
     // adalet: baslangic pozisyonlari seed ile karistirilir; fizik parametreleri herkes icin ayni
     const slotOrder = rng.fork("slots").shuffle(Array.from({ length: N }, (_, i) => i));
