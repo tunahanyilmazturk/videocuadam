@@ -4,7 +4,8 @@
  *   npm run produce -- --seed 2026-12-03
  *   npm run produce -- --seed 42 --config configs/kisa.json --concurrency 6
  *   npm run produce -- --seed 42 --no-render          (yalnizca bake)
- *   npm run produce -- --seed 42 --preview            (yarim cozunurluk, hizli kontrol)
+ *   npm run produce -- --seed 42 --quality taslak|standart|yuksek
+ *   npm run produce -- --seed 42 --name ozel-ad       (dosya adi = marble-race-ozel-ad)
  *   npm run produce -- --seed 42 --frames 0-299       (kare araligi)
  *   npm run produce -- --batch 5 --seed gunluk        (5 farkli video: gunluk-1..5)
  */
@@ -40,7 +41,8 @@ if (opt("duration")) video.targetDuration = Number(opt("duration"));
 const baseSeed = opt("seed", new Date().toISOString().slice(0, 10))!;
 const batch = Number(opt("batch", "1"));
 const seeds = batch > 1 ? Array.from({ length: batch }, (_, i) => `${baseSeed}-${i + 1}`) : [baseSeed];
-const preview = flag("preview");
+const quality = (opt("quality", flag("preview") ? "taslak" : "standart") ?? "standart") as "taslak" | "standart" | "yuksek";
+const preview = quality === "taslak";
 const concurrency = Number(opt("concurrency", String(Math.max(2, Math.min(8, Math.floor(os.cpus().length / 2))))));
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/-+/g, "-");
@@ -54,7 +56,7 @@ const getBundle = async () => {
 };
 
 for (const seed of seeds) {
-  const runId = `${simId}-${slug(seed)}`;
+  const runId = opt("name") && seeds.length === 1 ? `${simId}-${slug(opt("name")!)}` : `${simId}-${slug(seed)}`;
   const outDir = join(root, "public", "runs", runId);
   const t0 = Date.now();
   console.log(`\n=== ${producer.title} | seed "${seed}" | run ${runId}`);
@@ -79,20 +81,20 @@ for (const seed of seeds) {
     composition,
     serveUrl: url,
     codec: "h264",
-    crf: preview ? 26 : 17,
+    crf: quality === "taslak" ? 26 : quality === "yuksek" ? 14 : 17,
     pixelFormat: "yuv420p",
     audioCodec: "aac",
     audioBitrate: "192k",
     imageFormat: "jpeg",
-    jpegQuality: preview ? 80 : 94,
-    scale: preview ? 0.5 : 1,
+    jpegQuality: quality === "taslak" ? 80 : quality === "yuksek" ? 96 : 94,
+    scale: quality === "taslak" ? 0.5 : 1,
     concurrency,
     frameRange,
     inputProps,
     outputLocation: outFile,
     chromiumOptions: { gl: "angle" },
     timeoutInMilliseconds: 120000,
-    x264Preset: preview ? "veryfast" : "medium",
+    x264Preset: quality === "taslak" ? "veryfast" : quality === "yuksek" ? "slow" : "medium",
     onProgress: ({ progress, renderedFrames }) => {
       const now = Date.now();
       if (now - lastLog > 10000 || progress === 1) {

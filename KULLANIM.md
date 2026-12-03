@@ -38,7 +38,7 @@ Ortalama süre: bu makinede yaklaşık 3 dakika (fizik birkaç saniye sürer, as
 
 ## 2b. Kontrol paneli (önerilen)
 
-Komut yazmak istemezsen tarayıcıdan kullan:
+Komut yazmak istemezsen tarayıcıdan kullan (Physics Video Studio):
 
 ```powershell
 npm run panel
@@ -46,13 +46,23 @@ npm run panel
 
 Sonra tarayıcıda **http://localhost:4000** adresini aç.
 
-- Soldan seed, süre, palet ve yarışçı sayısını seç, **Üretimi başlat**'a bas.
-- Sağda üretimin ilerlemesini (yüzde ve aşama) canlı izlersin, istersen iptal edebilirsin.
-- Altta üretilen tüm videoları oynatabilir ve indirebilirsin.
-- Panel sadece bu bilgisayardan erişilir (127.0.0.1). Durdurmak için terminalde Ctrl+C.
-- Aynı anda tek üretim çalışır; biri bitmeden diğerini başlatamazsın.
+Soldaki menü bölümleri:
 
-Panelin üstündeki kutuda, yazdığın seçimlerin karşılık geldiği komut görünür.
+- **Genel Bakış**: toplam video, kuyruk ve sistem durumu (CPU/RAM/disk gerçek değerlerdir).
+- **Yeni Video Oluştur**: simülasyonu seç, ayarları doldur, tek video ya da toplu üretim başlat. Şablon olarak kaydedebilirsin.
+- **Simülasyon Türleri**: hangi simülasyonların hazır olduğunu gösterir. Şu an yalnızca **Ülkelerin Top Yarışı** çalışır.
+- **Parkur Editörü**: şu an salt okunur parkur listesi. Görsel düzenleyici henüz yok.
+- **Üretim Kuyruğu**: işleri izle, sırasını değiştir, iptal et, tekrar dene. Kuyruk panel kapanıp açılsa da korunur.
+- **Video Kütüphanesi**: ara, favorilere ekle, yeniden adlandır, kapak üret, sosyal medya metni al, klasörde göster, sil.
+- **Hazır Şablonlar**: hazır ve kendi şablonların; bir şablonu forma uygulayabilirsin.
+- **Marka Ayarları**: marka adı ve imza (sosyal metinlerde kullanılır).
+- **Sistem Ayarları**: aynı anda çalışacak üretim sayısı (1–3).
+
+Notlar:
+
+- Panel sadece bu bilgisayardan erişilir (127.0.0.1). Durdurmak için terminalde Ctrl+C.
+- Kapak üretimi ve klasör açma için `ffmpeg` PATH'te olmalı (kapak için); video üretimi ffmpeg gerektirmez.
+- Sosyal medya metinleri şablon tabanlıdır, yapay zeka ile üretilmez.
 
 ## 3. Günlük kullanım
 

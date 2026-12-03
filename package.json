@@ -11,7 +11,7 @@
     "produce": "tsx scripts/produce.ts",
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
-    "panel": "tsx scripts/panel.ts"
+    "panel": "tsx scripts/panel/server.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",
