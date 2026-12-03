@@ -429,8 +429,8 @@ function batchHtml() {
         <div><span class="label">Temel seed</span><input class="input" data-b="base" value="${esc(b.base)}" spellcheck="false" /></div>
         <div><span class="label">Yarışçı (en az)</span><input class="input" type="number" min="2" max="40" data-b="marbleMin" value="${b.marbleMin}" /></div>
         <div><span class="label">Yarışçı (en çok)</span><input class="input" type="number" min="2" max="40" data-b="marbleMax" value="${b.marbleMax}" /></div>
-        <div><span class="label">Süre (en az, sn)</span><input class="input" type="number" min="20" max="60" data-b="durationMin" value="${b.durationMin}" /></div>
-        <div><span class="label">Süre (en çok, sn)</span><input class="input" type="number" min="20" max="60" data-b="durationMax" value="${b.durationMax}" /></div>
+        <div><span class="label">Süre (en az, sn)</span><input class="input" type="number" min="25" max="45" data-b="durationMin" value="${b.durationMin}" /></div>
+        <div><span class="label">Süre (en çok, sn)</span><input class="input" type="number" min="25" max="45" data-b="durationMax" value="${b.durationMax}" /></div>
       </div>
       <div class="chips mt">
         <button class="toggle-chip ${b.paletteRotate ? "on" : ""}" data-tog="paletteRotate">${icon("check", 14)} Paletleri sırayla değiştir</button>

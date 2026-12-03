@@ -286,7 +286,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     if (!(count >= 1 && count <= 50)) throw new Error("Toplu üretimde 1–50 video seçilebilir.");
     if (!/^[A-Za-z0-9._-]{1,30}$/.test(String(rules.base ?? ""))) throw new Error("Toplu üretim için temel seed harf, rakam, nokta, alt çizgi ve tire içermeli.");
     if (!(rules.marbleMin >= 2 && rules.marbleMax <= 40 && rules.marbleMin <= rules.marbleMax)) throw new Error("Yarışçı aralığı 2–40 olmalı.");
-    if (!(rules.durationMin >= 20 && rules.durationMax <= 60 && rules.durationMin <= rules.durationMax)) throw new Error("Süre aralığı 20–60 sn olmalı.");
+    if (!(rules.durationMin >= 25 && rules.durationMax <= 45 && rules.durationMin <= rules.durationMax)) throw new Error("Süre aralığı 25–45 sn olmalı.");
     const quality = String(b.quality ?? "standart") as Quality;
     const result = enqueueBatch(simId, { ...rules, count }, quality);
     return json(res, 200, result);

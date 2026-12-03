@@ -36,7 +36,7 @@ export const SIMS: SimDef[] = [
     description: "Farklı ülke bayraklı toplar engelli bir parkurda yarışır. Kazanan fizik motoruyla belirlenir.",
     fields: [
       { key: "seed", label: "Seed", type: "seed", def: "", hint: "Aynı seed her zaman aynı yarışı verir." },
-      { key: "duration", label: "Video süresi (sn)", type: "int", min: 20, max: 60, def: 34 },
+      { key: "duration", label: "Video süresi (sn)", type: "int", min: 25, max: 45, def: 34 },
       { key: "marbleCount", label: "Yarışçı sayısı", type: "int", min: 2, max: 40, def: DEFAULT_CONFIG.marbleCount },
       { key: "palette", label: "Renk paleti", type: "select", options: paletteOptions, def: "auto" },
       { key: "lengthScale", label: "Parkur uzunluğu çarpanı", type: "number", min: 0.6, max: 1.5, step: 0.05, def: 1, advanced: true, hint: "Büyük değer daha uzun parkur demektir." },
