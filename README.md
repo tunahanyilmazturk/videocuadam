@@ -21,7 +21,12 @@ npm run produce -- --seed 7 --preview                   # yarım çözünürlük
 npm run produce -- --seed 7 --no-render                 # yalnızca bake (saniyeler sürer)
 npm run produce -- --seed 7 --duration 40               # hedef video süresi
 npm run studio                                          # Remotion Studio'da son bake'i önizle
+npm run panel                                           # Physics Video Studio: http://localhost:4000
 ```
+
+Kontrol paneli (Physics Video Studio) yerel çalışır (yalnızca 127.0.0.1); yeni video
+oluşturma, kuyruk, toplu üretim, kütüphane ve ayarlar için kullanılır. Ayrıntılar
+için [KULLANIM.md](KULLANIM.md) dosyasına bakın. Süre aralığı 25–45 sn'dir.
 
 Seed verilmezse bugünün tarihi kullanılır. **Aynı seed + aynı config = birebir aynı
 parkur, aynı yarış, aynı kazanan.** (Rapier'in deterministik derlemesi kullanılır.)
