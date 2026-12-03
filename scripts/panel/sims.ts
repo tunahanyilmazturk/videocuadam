@@ -6,6 +6,7 @@
 import { DEFAULT_CONFIG, PALETTES } from "../../src/sims/marble-race/config";
 import { COUNTRIES } from "../../src/sims/marble-race/countries";
 import { SEGMENT_TYPES } from "../../src/sims/marble-race/config";
+import { COLOR_SETS, DEFAULT_CONFIG as LBS, THEMES } from "../../src/sims/last-ball-standing/config";
 
 export type Field =
   | { key: string; label: string; type: "int" | "number"; min: number; max: number; step?: number; def: number; hint?: string; advanced?: boolean }
@@ -45,6 +46,61 @@ export const SIMS: SimDef[] = [
       { key: "shake", label: "Çarpışma sarsıntısı", type: "bool", def: true, advanced: true },
       { key: "musicVolume", label: "Arka plan müziği", type: "number", min: 0, max: 1, step: 0.05, def: DEFAULT_CONFIG.audio.music, advanced: true },
       { key: "sfxVolume", label: "Ses efektleri", type: "number", min: 0, max: 1.5, step: 0.05, def: DEFAULT_CONFIG.audio.master, advanced: true },
+    ],
+  },
+  {
+    id: "last-ball-standing",
+    title: "Hayatta Kalma Arenası",
+    status: "ready",
+    description: "Renkli takımlardan oluşan toplar mekanik bir arenada hayatta kalmaya çalışır. Zemin parça parça çöker; son kalan top kazanır.",
+    fields: [
+      { key: "seed", label: "Seed", type: "seed", def: "", hint: "Aynı seed her zaman aynı arenayı ve aynı sonucu verir." },
+      { key: "duration", label: "Video süresi (sn)", type: "int", min: 25, max: 45, def: 35 },
+      { key: "ballCount", label: "Top sayısı", type: "int", min: 8, max: 120, def: LBS.ballCount, hint: "Adil takımlar için takım sayısına tam bölünmeli (8 takım: 96 veya 104)." },
+      { key: "teams", label: "Takım (renk) sayısı", type: "int", min: 2, max: 10, def: LBS.teams },
+      {
+        key: "colorSet",
+        label: "Renk seti",
+        type: "select",
+        options: Object.keys(COLOR_SETS).map((k) => ({ value: k, label: k === "canli" ? "Canlı" : "Pastel" })),
+        def: LBS.colorSet,
+      },
+      { key: "theme", label: "Görsel tema", type: "select", options: Object.entries(THEMES).map(([k, t]) => ({ value: k, label: t.name })), def: LBS.theme },
+      {
+        key: "difficulty",
+        label: "Zorluk",
+        type: "select",
+        options: [
+          { value: "kolay", label: "Kolay" },
+          { value: "orta", label: "Orta" },
+          { value: "zor", label: "Zor" },
+        ],
+        def: LBS.difficulty,
+        hint: "Kol sayısı/hızı, çekiç sayısı, boşluk ve buz zemin miktarını belirler.",
+      },
+      {
+        key: "arenaSize",
+        label: "Arena boyutu",
+        type: "select",
+        options: [
+          { value: "kucuk", label: "Küçük" },
+          { value: "orta", label: "Orta" },
+          { value: "buyuk", label: "Büyük" },
+        ],
+        def: LBS.arenaSize,
+      },
+      { key: "cameraMode", label: "Kamera", type: "select", options: [{ value: "sinematik", label: "Sinematik (takip + yakınlaşma)" }, { value: "genis", label: "Geniş (sabit tepe açısı)" }], def: LBS.camera.mode },
+      { key: "arms", label: "Dönen kollar", type: "bool", def: true, advanced: true },
+      { key: "hammers", label: "Sallanan çekiçler", type: "bool", def: true, advanced: true },
+      { key: "ice", label: "Kaygan (buz) zeminler", type: "bool", def: true, advanced: true },
+      { key: "tilt", label: "Eğilen arena", type: "bool", def: true, advanced: true },
+      { key: "holes", label: "Başlangıç boşlukları", type: "bool", def: true, advanced: true },
+      { key: "gravity", label: "Yer çekimi", type: "number", min: 9.81, max: 30, step: 0.5, def: LBS.physics.gravity, advanced: true, hint: "Gerçek değer 9.81; yüksek değer hareketi hızlandırır." },
+      { key: "restitution", label: "Sekme (esneklik)", type: "number", min: 0.1, max: 0.8, step: 0.05, def: LBS.physics.restitution, advanced: true },
+      { key: "friction", label: "Sürtünme", type: "number", min: 0.05, max: 1, step: 0.05, def: LBS.physics.friction, advanced: true },
+      { key: "shake", label: "Çarpışma sarsıntısı", type: "bool", def: true, advanced: true },
+      { key: "musicVolume", label: "Gerilim müziği", type: "number", min: 0, max: 1, step: 0.05, def: LBS.audio.music, advanced: true },
+      { key: "sfxVolume", label: "Ses efektleri", type: "number", min: 0, max: 1.5, step: 0.05, def: LBS.audio.master, advanced: true },
     ],
   },
   { id: "colored-balls", title: "Renkli Toplar", status: "planned", description: "Renk gruplarının yarışı.", fields: [], note: "Henüz geliştirilmedi." },
@@ -101,11 +157,33 @@ export const validateSettings = (simId: string, input: Record<string, unknown>, 
     }
   }
   if (simId === "marble-race" && out.palette !== "auto" && !(String(out.palette) in PALETTES)) throw new Error("Geçersiz renk paleti.");
+  if (simId === "last-ball-standing" && Number(out.ballCount) % Number(out.teams) !== 0) {
+    const t = Number(out.teams);
+    const lo = Math.floor(Number(out.ballCount) / t) * t;
+    throw new Error(`Adil takımlar için top sayısı takım sayısına tam bölünmeli (örnek: ${Math.max(t, lo)} veya ${lo + t}).`);
+  }
   return out;
 };
 
 /** Ayarlardan produce.ts icin config nesnesi uretir. */
 export const buildConfig = (simId: string, s: Record<string, unknown>) => {
+  if (simId === "last-ball-standing") {
+    return {
+      video: { targetDuration: Number(s.duration) },
+      "last-ball-standing": {
+        ballCount: Number(s.ballCount),
+        teams: Number(s.teams),
+        colorSet: String(s.colorSet),
+        theme: String(s.theme),
+        difficulty: String(s.difficulty),
+        arenaSize: String(s.arenaSize),
+        obstacles: { arms: !!s.arms, hammers: !!s.hammers, ice: !!s.ice, tilt: !!s.tilt, holes: !!s.holes },
+        physics: { gravity: Number(s.gravity), restitution: Number(s.restitution), friction: Number(s.friction) },
+        camera: { mode: String(s.cameraMode), shake: !!s.shake },
+        audio: { music: Number(s.musicVolume), master: Number(s.sfxVolume) },
+      },
+    };
+  }
   if (simId !== "marble-race") throw new Error("desteklenmeyen tur");
   return {
     video: { targetDuration: Number(s.duration) },

@@ -10,6 +10,8 @@ import { randomUUID } from "node:crypto";
 import { Rng } from "../../src/core/rng";
 import { DEFAULT_CONFIG, PALETTES } from "../../src/sims/marble-race/config";
 import { generateTrack } from "../../src/sims/marble-race/track/generator";
+import { arenaSignature } from "../../src/sims/last-ball-standing/arena";
+import { DEFAULT_CONFIG as LBS_DEFAULT, type LastBallConfig } from "../../src/sims/last-ball-standing/config";
 import { getState, save, dataPath, type Quality, type QueueItem } from "./store";
 import { buildConfig, defaultSettings, QUALITY_LABELS, simById, slugify, validateSettings } from "./sims";
 import { root } from "./paths";
@@ -19,6 +21,7 @@ const children = new Map<string, ChildProcess>();
 const STAGES: [RegExp, string][] = [
   [/Remotion paketi/, "Remotion paketi hazırlanıyor"],
   [/deneme \d+/, "Parkur ve fizik hesaplanıyor"],
+  [/GECERSIZ/, "Geçersiz deneme atlandı, yeniden hesaplanıyor"],
   [/kamera hesaplaniyor/, "Kamera hesaplanıyor"],
   [/ses sentezleniyor/, "Ses üretiliyor"],
   [/bake tamam/, "Fizik tamam, render sırası"],
@@ -38,7 +41,7 @@ const parseLine = (item: QueueItem, line: string) => {
   if (m) item.output = m[1].split(/[\\/]/).pop()!;
 };
 
-const runId = (seed: string, id: string) => `marble-race-${slugify(seed)}-${id}`;
+const runId = (simId: string, seed: string, id: string) => `${simId}-${slugify(seed)}-${id}`;
 
 /** Kuyruga tek is ekler. */
 export const enqueue = (simId: string, input: Record<string, unknown>, quality: Quality, batchId?: string): QueueItem => {
@@ -57,7 +60,7 @@ export const enqueue = (simId: string, input: Record<string, unknown>, quality: 
     log: [],
     createdAt: Date.now(),
     quality,
-    runId: runId(seed, id),
+    runId: runId(simId, seed, id),
     batchId,
   };
   st.queue.push(item);
@@ -138,11 +141,54 @@ export type BatchRules = {
   lengthVary: boolean;
 };
 
+/** Arena imzasi: ayni bosluk/buz/kol dizilimi tekrar uretilmesin. */
+const arenaSig = (seed: string, s: Record<string, unknown>) => {
+  const cfg: LastBallConfig = {
+    ...LBS_DEFAULT,
+    difficulty: (s.difficulty as LastBallConfig["difficulty"]) ?? LBS_DEFAULT.difficulty,
+    arenaSize: (s.arenaSize as LastBallConfig["arenaSize"]) ?? LBS_DEFAULT.arenaSize,
+    obstacles: { arms: s.arms !== false, hammers: s.hammers !== false, ice: s.ice !== false, tilt: s.tilt !== false, holes: s.holes !== false },
+  };
+  return `${cfg.difficulty}|${arenaSignature(seed, cfg)}`;
+};
+
+/** Hayatta Kalma Arenasi icin toplu uretim: farkli seed, sure, tema ve zorluk. */
+const enqueueArenaBatch = (simId: string, rules: BatchRules, quality: Quality) => {
+  const batchId = randomUUID().slice(0, 6);
+  const themes = ["antrasit", "celik", "bakir"];
+  const diffs = ["kolay", "orta", "zor"];
+  const seen = new Set(getState().queue.filter((q) => q.simId === simId && q.status !== "cancelled" && q.status !== "failed").map((q) => arenaSig(String(q.settings.seed), q.settings)));
+  const created: QueueItem[] = [];
+  let skipped = 0;
+  for (let i = 0; i < rules.count; i++) {
+    const rng = new Rng(`${rules.base}|batch|${batchId}|${i}`);
+    let made = false;
+    for (let attempt = 0; attempt < 6 && !made; attempt++) {
+      const seed = `${rules.base}-${i + 1}${attempt ? `-r${attempt}` : ""}`;
+      const s = defaultSettings(simId);
+      Object.assign(s, {
+        seed,
+        duration: rng.int(rules.durationMin, rules.durationMax),
+        theme: rules.paletteRotate ? themes[i % themes.length] : s.theme,
+        difficulty: rules.lengthVary ? rng.pick(diffs) : s.difficulty,
+      });
+      const sig = arenaSig(seed, s);
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      created.push(enqueue(simId, s, quality, batchId));
+      made = true;
+    }
+    if (!made) skipped++;
+  }
+  return { batchId, created: created.length, skipped };
+};
+
 /** Toplu uretim: farkli seed, yarisci, palet, sure ve parkur uzunlugu. */
 export const enqueueBatch = (simId: string, rules: BatchRules, quality: Quality) => {
+  if (simId === "last-ball-standing") return enqueueArenaBatch(simId, rules, quality);
   const batchId = randomUUID().slice(0, 6);
   const palettes = ["candy", "midnight", "sunset", "arctic"];
-  const seen = new Set(getState().queue.filter((q) => q.status !== "cancelled" && q.status !== "failed").map((q) => planSig(String(q.settings.seed), Number(q.settings.lengthScale ?? 1))));
+  const seen = new Set(getState().queue.filter((q) => q.simId === "marble-race" && q.status !== "cancelled" && q.status !== "failed").map((q) => planSig(String(q.settings.seed), Number(q.settings.lengthScale ?? 1))));
   const created: QueueItem[] = [];
   let skipped = 0;
   for (let i = 0; i < rules.count; i++) {
@@ -178,7 +224,7 @@ const startItem = (item: QueueItem) => {
   const cfgPath = join(cfgDir, `${item.id}.json`);
   writeFileSync(cfgPath, JSON.stringify(buildConfig(item.simId, item.settings), null, 2));
 
-  const name = runId(String(item.settings.seed), item.id).replace(/^marble-race-/, "");
+  const name = `${slugify(String(item.settings.seed))}-${item.id}`;
   const args = [
     "node_modules/tsx/dist/cli.mjs",
     "scripts/produce.ts",

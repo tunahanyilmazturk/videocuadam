@@ -162,6 +162,27 @@ const builtinTemplates: Template[] = [
     builtin: true,
     settings: { ...defaultSettings("marble-race"), palette: "midnight", musicVolume: 0.2, marbleCount: 12, duration: 28 },
   },
+  {
+    id: "builtin-arena-klasik",
+    name: "Arena · 96 Top Klasik",
+    simId: "last-ball-standing",
+    builtin: true,
+    settings: { ...defaultSettings("last-ball-standing") },
+  },
+  {
+    id: "builtin-arena-bakir-zor",
+    name: "Arena · Bakır Zor Mod",
+    simId: "last-ball-standing",
+    builtin: true,
+    settings: { ...defaultSettings("last-ball-standing"), theme: "bakir", difficulty: "zor", duration: 32 },
+  },
+  {
+    id: "builtin-arena-pastel",
+    name: "Arena · Pastel 5 Takım",
+    simId: "last-ball-standing",
+    builtin: true,
+    settings: { ...defaultSettings("last-ball-standing"), colorSet: "pastel", teams: 5, ballCount: 100, theme: "celik", difficulty: "kolay" },
+  },
 ];
 
 const allTemplates = () => [...builtinTemplates, ...getState().templates];

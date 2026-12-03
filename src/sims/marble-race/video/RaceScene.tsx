@@ -268,13 +268,15 @@ export const camFocus = (camera: Float32Array, frame: number) => {
 };
 
 // ------------------------------------------------------------------ konfeti (kutlama icin de kullanilir)
-export const Confetti: React.FC<{ seed: string; time: number; colors: string[]; count?: number; center: Vector3; spread?: number }> = ({
+export const Confetti: React.FC<{ seed: string; time: number; colors: string[]; count?: number; center: Vector3; spread?: number; size?: [number, number]; gravity?: number }> = ({
   seed,
   time,
   colors,
   count = 380,
   center,
   spread = 6,
+  size = [0.16, 0.26],
+  gravity = 5,
 }) => {
   const ref = useRef<InstancedMesh>(null);
   const parts = useMemo(() => {
@@ -296,8 +298,8 @@ export const Confetti: React.FC<{ seed: string; time: number; colors: string[]; 
       const t = Math.max(0, time - p.delay);
       // yukari firlama + hava direnci ile salinarak dusus
       const drag = 1.8;
-      const vy = p.v.y * Math.exp(-drag * t) - (5 / drag) * (1 - Math.exp(-drag * t));
-      const y = (p.v.y / drag) * (1 - Math.exp(-drag * t)) - (5 / drag) * (t - (1 - Math.exp(-drag * t)) / drag);
+      const vy = p.v.y * Math.exp(-drag * t) - (gravity / drag) * (1 - Math.exp(-drag * t));
+      const y = (p.v.y / drag) * (1 - Math.exp(-drag * t)) - (gravity / drag) * (t - (1 - Math.exp(-drag * t)) / drag);
       o.position.set(
         center.x + p.p.x + (p.v.x / drag) * (1 - Math.exp(-drag * t)) + Math.sin(t * 3 + p.phase) * 0.25 * p.sway,
         center.y + p.p.y + y,
@@ -315,7 +317,7 @@ export const Confetti: React.FC<{ seed: string; time: number; colors: string[]; 
   });
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
-      <planeGeometry args={[0.16, 0.26]} />
+      <planeGeometry args={size} />
       <meshStandardMaterial side={2} roughness={0.4} metalness={0.3} emissiveIntensity={0.2} />
     </instancedMesh>
   );

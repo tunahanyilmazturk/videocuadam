@@ -64,6 +64,40 @@ Notlar:
 - Kapak üretimi ve klasör açma için `ffmpeg` PATH'te olmalı (kapak için); video üretimi ffmpeg gerektirmez.
 - Sosyal medya metinleri şablon tabanlıdır, yapay zeka ile üretilmez.
 
+## 2c. Hayatta Kalma Arenası (Last Ball Standing)
+
+Renkli takımlardan oluşan toplar dairesel, üç katmanlı mekanik bir arenaya düşer.
+Dönen kollar, sallanan çekiçler, kaygan (buz) zeminler, eğilen arena ve başlangıç
+boşlukları topları eler; zemin dilim dilim çöker ve arena küçülür. Son kalan top kazanır.
+
+Panelde **Yeni Video Oluştur → Hayatta Kalma Arenası** seç. Komut satırından:
+
+```powershell
+npm run produce -- --sim last-ball-standing --seed arena-2 --duration 35
+```
+
+```powershell
+npm run produce -- --sim last-ball-standing --seed arena-2 --no-render
+```
+
+Bilmen gerekenler:
+
+- **Varsayılan 96 top, 8 takım (12'şer).** 100 top 8 renge eşit bölünmediği için adalet
+  gereği 96 kullanılır. 100 top istersen 4, 5 veya 10 takım seç (25, 20 veya 10'ar top).
+  Panel, eşit bölünmeyen sayıları açıklamalı bir hata ile reddeder.
+- **Kazanan önceden belirlenmez.** Tüm toplar aynı fizik özelliklerine sahiptir, doğuş
+  yerleri seed ile karıştırılır. Zorluk denetleyicisi yalnızca *toplam* hayatta kalan
+  sayısına bakar (videonun ~35 sn'ye sığması için); hangi rengin kazandığına asla bakmaz.
+- **Doğrulama:** her denemede tek kazanan oluşmalı ve kazanan zeminde kalmalı. Son iki
+  topun aynı anda düşmesi, kazananın zeminden düşmesi veya topların sıkışıp süre
+  dolması "GECERSIZ" olarak loglanır ve seed'den türetilmiş yeni bir arena varyantı
+  denenir (en fazla 8). Hepsi geçersizse anlaşılır bir hata verir.
+- Aynı seed + aynı ayarlar = birebir aynı arena, aynı yarış, aynı kazanan. Önizleme
+  (taslak) ve final render aynı veriyi kullanır, sonuç değişmez.
+- Ayarlanabilenler: top ve takım sayısı, renk seti (canlı/pastel), tema (antrasit,
+  çelik, bakır), zorluk, arena boyutu, engel türleri (aç/kapat), yer çekimi, sekme,
+  sürtünme, kamera modu, sarsıntı, müzik ve efekt sesi, süre, seed.
+
 ## 3. Günlük kullanım
 
 Her gün farklı bir video için yeni bir seed kullan. Tarih iyi bir seed'dir:

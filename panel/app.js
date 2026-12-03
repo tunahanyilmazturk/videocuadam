@@ -379,14 +379,7 @@ function drawForm(main) {
     </div>`;
 
   const sum = $("#summary", main);
-  sum.innerHTML = [
-    `${v.duration} sn`,
-    `${v.marbleCount} yarışçı`,
-    v.palette && v.palette !== "auto" ? v.palette : "otomatik palet",
-    S.boot.qualities.find((q) => q.value === S.form.quality)?.label,
-  ]
-    .map((x) => `<span>${esc(x)}</span>`)
-    .join("");
+  sum.innerHTML = summaryHtml();
 
   bindForm(main, sim);
 }
@@ -421,22 +414,23 @@ function fieldHtml(f, v) {
 
 function batchHtml() {
   const b = S.form.batch;
+  const arena = S.form.sim === "last-ball-standing";
   return `
     <div class="card card-pad" style="background:var(--bg-2);margin-bottom:14px">
       <div class="card-title" style="margin-bottom:12px">Toplu üretim kuralları</div>
       <div class="batch-grid">
         <div><span class="label">Video sayısı</span><input class="input" type="number" min="1" max="50" data-b="count" value="${b.count}" /></div>
         <div><span class="label">Temel seed</span><input class="input" data-b="base" value="${esc(b.base)}" spellcheck="false" /></div>
-        <div><span class="label">Yarışçı (en az)</span><input class="input" type="number" min="2" max="40" data-b="marbleMin" value="${b.marbleMin}" /></div>
-        <div><span class="label">Yarışçı (en çok)</span><input class="input" type="number" min="2" max="40" data-b="marbleMax" value="${b.marbleMax}" /></div>
+        ${arena ? "" : `<div><span class="label">Yarışçı (en az)</span><input class="input" type="number" min="2" max="40" data-b="marbleMin" value="${b.marbleMin}" /></div>
+        <div><span class="label">Yarışçı (en çok)</span><input class="input" type="number" min="2" max="40" data-b="marbleMax" value="${b.marbleMax}" /></div>`}
         <div><span class="label">Süre (en az, sn)</span><input class="input" type="number" min="25" max="45" data-b="durationMin" value="${b.durationMin}" /></div>
         <div><span class="label">Süre (en çok, sn)</span><input class="input" type="number" min="25" max="45" data-b="durationMax" value="${b.durationMax}" /></div>
       </div>
       <div class="chips mt">
-        <button class="toggle-chip ${b.paletteRotate ? "on" : ""}" data-tog="paletteRotate">${icon("check", 14)} Paletleri sırayla değiştir</button>
-        <button class="toggle-chip ${b.lengthVary ? "on" : ""}" data-tog="lengthVary">${icon("check", 14)} Parkur uzunluğunu çeşitlendir</button>
+        <button class="toggle-chip ${b.paletteRotate ? "on" : ""}" data-tog="paletteRotate">${icon("check", 14)} ${arena ? "Temaları sırayla değiştir" : "Paletleri sırayla değiştir"}</button>
+        <button class="toggle-chip ${b.lengthVary ? "on" : ""}" data-tog="lengthVary">${icon("check", 14)} ${arena ? "Zorluğu çeşitlendir" : "Parkur uzunluğunu çeşitlendir"}</button>
       </div>
-      <div class="hint">Her video için farklı seed, yarışçı sayısı ve süre seçilir. Aynı parkur dizilimi tekrar üretilmez.</div>
+      <div class="hint">${arena ? "Her video için farklı seed ve süre seçilir. Aynı arena dizilimi (boşluklar, buz zeminler, kol yönü) tekrar üretilmez." : "Her video için farklı seed, yarışçı sayısı ve süre seçilir. Aynı parkur dizilimi tekrar üretilmez."}</div>
     </div>`;
 }
 
@@ -508,9 +502,21 @@ function bindForm(main, sim) {
   });
 }
 
+/** Simulasyona gore kisa ayar ozeti (form, kuyruk ve sablon kartlarinda). */
+function settingsChips(simId, v) {
+  if (simId === "last-ball-standing") {
+    const opt = (key) => {
+      const f = S.boot.sims.find((x) => x.id === simId)?.fields.find((x) => x.key === key);
+      return f?.options?.find((o) => o.value === v[key])?.label ?? v[key];
+    };
+    return [`${v.duration} sn`, `${v.ballCount} top · ${v.teams} takım`, `zorluk: ${opt("difficulty")}`, opt("theme")];
+  }
+  return [`${v.duration} sn`, `${v.marbleCount} yarışçı`, v.palette && v.palette !== "auto" ? v.palette : "otomatik palet", v.gravity != null && v.gravity !== 24 ? `yerçekimi ${v.gravity}` : null];
+}
+
 function summaryHtml() {
-  const v = S.form.values;
-  return [`${v.duration} sn`, `${v.marbleCount} yarışçı`, v.palette && v.palette !== "auto" ? v.palette : "otomatik palet", S.boot.qualities.find((q) => q.value === S.form.quality)?.label]
+  return [...settingsChips(S.form.sim, S.form.values), S.boot.qualities.find((q) => q.value === S.form.quality)?.label]
+    .filter(Boolean)
     .map((x) => `<span>${esc(x)}</span>`)
     .join("");
 }
@@ -652,7 +658,7 @@ function queueRow(it) {
       <div class="qthumb">${icon(it.status === "done" ? "check" : it.status === "failed" ? "alert" : "film", 22)}</div>
       <div style="min-width:0">
         <div class="qtitle">${esc(it.title)}</div>
-        <div class="qmeta">${esc(it.qualityLabel)} · ${esc(it.settings.marbleCount)} yarışçı · ${esc(it.settings.duration)} sn · ${fmtDate(it.createdAt)}${it.elapsed ? ` · ${fmtElapsed(it.elapsed)}` : ""}</div>
+        <div class="qmeta">${esc(it.qualityLabel)} · ${esc(settingsChips(it.simId, it.settings).slice(0, 2).join(" · "))} · ${fmtDate(it.createdAt)}${it.elapsed ? ` · ${fmtElapsed(it.elapsed)}` : ""}</div>
         ${showBar || it.status === "queued" ? `<div class="qstage">${esc(it.stage)}</div>` : ""}
         ${showBar ? `<div class="bar ${it.status === "done" ? "ok" : ""}"><i style="width:${it.progress}%"></i></div>` : ""}
         ${it.error ? `<div class="qerr">${esc(it.error)}</div>` : ""}
@@ -871,7 +877,7 @@ async function renderTemplates(main) {
     <div class="card tcard">
       <div class="between"><span class="n">${esc(t.name)}</span><span class="badge ${t.builtin ? "planned" : "ready"}">${t.builtin ? "Hazır" : "Kendi şablonun"}</span></div>
       <div class="s">${esc(S.boot.sims.find((s) => s.id === t.simId)?.title || t.simId)}</div>
-      <div class="summary" style="margin-top:0">${[t.settings.palette && t.settings.palette !== "auto" ? t.settings.palette : "otomatik palet", `${t.settings.marbleCount} yarışçı`, `${t.settings.duration} sn`, t.settings.gravity != null ? `yerçekimi ${t.settings.gravity}` : null].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+      <div class="summary" style="margin-top:0">${settingsChips(t.simId, t.settings).filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</div>
       <div class="acts">
         <button class="btn sm primary" data-apply="${t.id}">${icon("plus", 14)} Uygula</button>
         ${t.builtin ? "" : `<button class="btn sm danger" data-del="${t.id}">${icon("trash", 14)} Sil</button>`}

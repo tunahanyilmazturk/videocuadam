@@ -22,7 +22,12 @@ npm run produce -- --seed 7 --no-render                 # yalnızca bake (saniye
 npm run produce -- --seed 7 --duration 40               # hedef video süresi
 npm run studio                                          # Remotion Studio'da son bake'i önizle
 npm run panel                                           # Physics Video Studio: http://localhost:4000
+npm run produce -- --sim last-ball-standing --seed a1   # Hayatta Kalma Arenası (son kalan top kazanır)
 ```
+
+Simülasyon türleri: **marble-race** (ülke bayraklı top yarışı) ve **last-ball-standing**
+(Hayatta Kalma Arenası: renk takımları, çöken zemin, tek kazanan). Ayrıntılar
+KULLANIM.md içinde.
 
 Kontrol paneli (Physics Video Studio) yerel çalışır (yalnızca 127.0.0.1); yeni video
 oluşturma, kuyruk, toplu üretim, kütüphane ve ayarlar için kullanılır. Ayrıntılar

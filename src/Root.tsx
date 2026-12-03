@@ -6,6 +6,7 @@
 import React from "react";
 import { type CalculateMetadataFunction, Composition, staticFile } from "remotion";
 import { DEFAULT_VIDEO } from "./core/types";
+import { LastBallStanding } from "./sims/last-ball-standing/video/LastBallStanding";
 import { MarbleRace, type MarbleRaceProps } from "./sims/marble-race/video/MarbleRace";
 
 const resolveRun: CalculateMetadataFunction<MarbleRaceProps> = async ({ props }) => {
@@ -33,6 +34,16 @@ export const RemotionRoot: React.FC = () => (
       id="MarbleRace"
       component={MarbleRace}
       durationInFrames={DEFAULT_VIDEO.fps * DEFAULT_VIDEO.targetDuration}
+      fps={DEFAULT_VIDEO.fps}
+      width={DEFAULT_VIDEO.width}
+      height={DEFAULT_VIDEO.height}
+      defaultProps={{ runId: "" }}
+      calculateMetadata={resolveRun}
+    />
+    <Composition
+      id="LastBallStanding"
+      component={LastBallStanding}
+      durationInFrames={DEFAULT_VIDEO.fps * 35}
       fps={DEFAULT_VIDEO.fps}
       width={DEFAULT_VIDEO.width}
       height={DEFAULT_VIDEO.height}

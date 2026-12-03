@@ -23,6 +23,7 @@ const readManifest = (runId: string): Manifest | null => {
 };
 
 const runIdFromFile = (file: string) => file.replace(/\.mp4$/, "").replace(/-preview$/, "");
+const simFromFile = (file: string) => (file.startsWith("last-ball-standing-") ? "last-ball-standing" : "marble-race");
 
 const coverFor = (file: string) => {
   const p = join(coversDir, file.replace(/\.mp4$/, ".jpg"));
@@ -40,7 +41,7 @@ export const listLibrary = () => {
       const runId = meta?.runId ?? runIdFromFile(file);
       const man = readManifest(runId);
       const quality = file.endsWith("-preview.mp4") ? "taslak" : "standart";
-      const simId = meta?.simId ?? "marble-race";
+      const simId = meta?.simId ?? simFromFile(file);
       return {
         file,
         title: meta?.title ?? file.replace(/\.mp4$/, ""),
@@ -96,7 +97,7 @@ export const updateVideo = (file: string, patch: { name?: string; favorite?: boo
   }
   const meta = st.library[target] ?? {
     runId: runIdFromFile(target),
-    simId: "marble-race",
+    simId: simFromFile(target),
     title: target.replace(/\.mp4$/, ""),
     settings: {},
     createdAt: statSync(join(outDir, target)).mtimeMs,
@@ -169,6 +170,7 @@ export const socialText = (file: string) => {
   if (!man) throw new Error("Bu video için yarış verisi bulunamadı.");
   const s = man.summary;
   const winner = s.winner ?? "Bilinmeyen";
+  if ((meta?.simId ?? simFromFile(file)) === "last-ball-standing") return arenaSocial(st.settings.brandSignature?.trim(), man);
   const countries = Number(meta?.settings?.marbleCount ?? 16);
   const segs = (s.segments ?? []).filter((x) => x !== "start" && x !== "finish").length;
   const tag = asciiTag(winner);
@@ -193,3 +195,26 @@ export const socialText = (file: string) => {
   return { titles, instagram, hashtags, english, winner, seed: seedNum };
 };
 
+
+/** Hayatta Kalma Arenasi icin sablon tabanli metin. */
+const arenaSocial = (brand: string | undefined, man: Manifest) => {
+  const s = man.summary as Record<string, unknown>;
+  const winner = String(s.winner ?? "?");
+  const balls = Number(s.balls ?? 0);
+  const teams = Number(s.teams ?? 0);
+  const order = (s.teamOrder as string[] | undefined) ?? [];
+  const seedNum = man.seed ?? "";
+  const pick = (arr: string[]) => arr[Math.abs([...seedNum].reduce((a, c) => a + c.charCodeAt(0), 0)) % arr.length];
+  const tr: Record<string, string> = { KIRMIZI: "Red", "MAVİ": "Blue", "YEŞİL": "Green", SARI: "Yellow", MOR: "Purple", TURUNCU: "Orange", PEMBE: "Pink", TURKUAZ: "Turquoise", BEYAZ: "White", ALTIN: "Gold" };
+  const titles = [`${balls} top, tek kazanan: ${winner}!`, `Son kalan top hangi renk? Cevap: ${winner}`, `${teams} renk, ${balls} top, 1 kazanan`];
+  const instagram = [
+    `${balls} top arenaya düştü, sadece biri ayakta kaldı: ${winner}! İlk elenen renk ${order[0] ?? "-"} oldu.`,
+    pick(["Videonun başında hangi rengi seçtin? Yorumlara yaz!", "Rengini seçtin mi? Kazandıysan yorumda söyle!"]),
+    brand ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const hashtags = ["#lastballstanding", "#fizik", "#physics", "#simulasyon", "#satisfying", "#reels", "#shorts", "#tiktok", `#${winner.toLowerCase().replace(/[^a-zçğıöşü]/g, "")}`];
+  const english = `${balls} balls, ${teams} colors, only one survives: ${tr[winner] ?? winner} wins! Which color did you pick?`;
+  return { titles, instagram, hashtags, english, winner, seed: seedNum };
+};
