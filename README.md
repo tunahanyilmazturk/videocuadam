@@ -23,10 +23,13 @@ npm run produce -- --seed 7 --duration 40               # hedef video süresi
 npm run studio                                          # Remotion Studio'da son bake'i önizle
 npm run panel                                           # Physics Video Studio: http://localhost:4000
 npm run produce -- --sim last-ball-standing --seed a1   # Hayatta Kalma Arenası (son kalan top kazanır)
+npm run produce -- --sim durability-lab --seed lab-1    # Fizik Dayanıklılık Testleri (kızgın top vs malzemeler)
 ```
 
 Simülasyon türleri: **marble-race** (ülke bayraklı top yarışı) ve **last-ball-standing**
-(Hayatta Kalma Arenası: renk takımları, çöken zemin, tek kazanan). Ayrıntılar
+(Hayatta Kalma Arenası: renk takımları, çöken zemin, tek kazanan) ve **durability-lab**
+(Fizik Dayanıklılık Testleri: sıcak ağır cisim farklı malzemelerin üzerinde; ısı iletimi
++ plaka mekaniği modeliyle hesaplanan sonuçlar). Ayrıntılar
 KULLANIM.md içinde.
 
 Kontrol paneli (Physics Video Studio) yerel çalışır (yalnızca 127.0.0.1); yeni video

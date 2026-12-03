@@ -183,6 +183,20 @@ const builtinTemplates: Template[] = [
     builtin: true,
     settings: { ...defaultSettings("last-ball-standing"), colorSet: "pastel", teams: 5, ballCount: 100, theme: "celik", difficulty: "kolay" },
   },
+  {
+    id: "builtin-dayaniklilik-klasik",
+    name: "Dayanıklılık · 10 kg 1000 °C demir top vs 6 malzeme",
+    simId: "durability-lab",
+    builtin: true,
+    settings: { ...defaultSettings("durability-lab") },
+  },
+  {
+    id: "builtin-dayaniklilik-celik-kup",
+    name: "Dayanıklılık · 5 kg 800 °C çelik küp, 4 malzeme",
+    simId: "durability-lab",
+    builtin: true,
+    settings: { ...defaultSettings("durability-lab"), objShape: "kup", objMaterial: "celik", massKg: 5, temperatureC: 800, materialCount: 4, theme: "grafit" },
+  },
 ];
 
 const allTemplates = () => [...builtinTemplates, ...getState().templates];
@@ -309,7 +323,8 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     if (!(rules.marbleMin >= 2 && rules.marbleMax <= 40 && rules.marbleMin <= rules.marbleMax)) throw new Error("Yarışçı aralığı 2–40 olmalı.");
     if (!(rules.durationMin >= 25 && rules.durationMax <= 45 && rules.durationMin <= rules.durationMax)) throw new Error("Süre aralığı 25–45 sn olmalı.");
     const quality = String(b.quality ?? "standart") as Quality;
-    const result = enqueueBatch(simId, { ...rules, count }, quality);
+    const base = b.settings && typeof b.settings === "object" ? (b.settings as Record<string, unknown>) : {};
+    const result = enqueueBatch(simId, { ...rules, count }, quality, base);
     return json(res, 200, result);
   }
 

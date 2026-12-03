@@ -346,8 +346,14 @@ async function renderNew(main) {
 function drawForm(main) {
   const sim = S.boot.sims.find((s) => s.id === S.form.sim);
   const v = S.form.values;
-  const basic = sim.fields.filter((f) => !f.advanced);
-  const adv = sim.fields.filter((f) => f.advanced);
+  // dayaniklilik testinde malzeme sayisinin otesindeki yuvalari gizle
+  const slotHidden = (f) => {
+    const m = /^mat(\d+)(Mm)?$/.exec(f.key);
+    return !!m && Number(m[1]) > Number(v.materialCount ?? 6);
+  };
+  const fields = sim.fields.filter((f) => !slotHidden(f));
+  const basic = fields.filter((f) => !f.advanced);
+  const adv = fields.filter((f) => f.advanced);
   const card = $("#form-card", main);
   card.innerHTML = `
     <div class="between" style="margin-bottom:14px">
@@ -406,6 +412,9 @@ function fieldHtml(f, v) {
   if (f.type === "select") {
     return `<div class="field"><span class="label">${esc(f.label)}</span><select class="select" data-k="${f.key}">${f.options.map((o) => `<option value="${o.value}" ${v[f.key] === o.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>${hint}</div>`;
   }
+  if (f.type === "json") {
+    return `<div class="field"><span class="label">${esc(f.label)}</span><textarea class="textarea" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px" data-k="${f.key}" spellcheck="false">${esc(v[f.key] ?? f.def)}</textarea>${hint}</div>`;
+  }
   if (f.type === "bool") {
     return `<div class="field"><div class="between"><span class="label" style="margin:0">${esc(f.label)}</span><label class="switch"><input type="checkbox" data-bool="${f.key}" ${v[f.key] ? "checked" : ""}/><span></span></label></div>${hint}</div>`;
   }
@@ -415,6 +424,21 @@ function fieldHtml(f, v) {
 function batchHtml() {
   const b = S.form.batch;
   const arena = S.form.sim === "last-ball-standing";
+  if (S.form.sim === "durability-lab") {
+    return `
+    <div class="card card-pad" style="background:var(--bg-2);margin-bottom:14px">
+      <div class="card-title" style="margin-bottom:12px">Toplu üretim kuralları</div>
+      <div class="batch-grid">
+        <div><span class="label">Video sayısı</span><input class="input" type="number" min="1" max="50" data-b="count" value="${b.count}" /></div>
+        <div><span class="label">Temel seed</span><input class="input" data-b="base" value="${esc(b.base)}" spellcheck="false" /></div>
+      </div>
+      <div class="chips mt">
+        <button class="toggle-chip ${b.paletteRotate ? "on" : ""}" data-tog="paletteRotate">${icon("check", 14)} Temaları sırayla değiştir</button>
+        <button class="toggle-chip ${b.lengthVary ? "on" : ""}" data-tog="lengthVary">${icon("check", 14)} Kamera stilini çeşitlendir</button>
+      </div>
+      <div class="hint">Fizik ayarları (cisim, malzemeler, süre) yukarıdaki formdan alınır. Sonuçlar seed'den bağımsızdır; aynı ayarlar her videoda aynı sonucu verir, yalnızca görünüm değişir.</div>
+    </div>`;
+  }
   return `
     <div class="card card-pad" style="background:var(--bg-2);margin-bottom:14px">
       <div class="card-title" style="margin-bottom:12px">Toplu üretim kuralları</div>
@@ -465,6 +489,11 @@ function bindForm(main, sim) {
     if (t.dataset.bool) {
       setVal(t.dataset.bool, t.checked);
     }
+    // malzeme sayisi degisince yuvalar yeniden cizilsin
+    if (t.dataset.range === "materialCount" || t.dataset.k === "materialCount") {
+      setVal("materialCount", Number(t.value));
+      drawForm(main);
+    }
   });
   card.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
@@ -504,6 +533,13 @@ function bindForm(main, sim) {
 
 /** Simulasyona gore kisa ayar ozeti (form, kuyruk ve sablon kartlarinda). */
 function settingsChips(simId, v) {
+  if (simId === "durability-lab") {
+    const opt = (key) => {
+      const f = S.boot.sims.find((x) => x.id === simId)?.fields.find((x) => x.key === key);
+      return String(f?.options?.find((o) => o.value === v[key])?.label ?? v[key] ?? "");
+    };
+    return [`${v.massKg} kg ${opt("objMaterial")} ${opt("objShape").toLowerCase()}`, `${v.temperatureC} °C`, `${v.materialCount} malzeme`, opt("theme")];
+  }
   if (simId === "last-ball-standing") {
     const opt = (key) => {
       const f = S.boot.sims.find((x) => x.id === simId)?.fields.find((x) => x.key === key);
@@ -526,7 +562,7 @@ async function submitForm(main) {
   btn.disabled = true;
   try {
     if (S.form.mode === "toplu") {
-      const r = await api("/api/queue/batch", { method: "POST", body: { simId: S.form.sim, rules: S.form.batch, quality: S.form.quality } });
+      const r = await api("/api/queue/batch", { method: "POST", body: { simId: S.form.sim, rules: S.form.batch, quality: S.form.quality, settings: S.form.values } });
       toast(`${r.created} video kuyruğa eklendi${r.skipped ? `, ${r.skipped} tanesi benzer olduğu için atlandı` : ""}.`, "ok");
       location.hash = "#/kuyruk";
     } else {

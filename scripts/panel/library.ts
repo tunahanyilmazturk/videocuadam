@@ -23,7 +23,8 @@ const readManifest = (runId: string): Manifest | null => {
 };
 
 const runIdFromFile = (file: string) => file.replace(/\.mp4$/, "").replace(/-preview$/, "");
-const simFromFile = (file: string) => (file.startsWith("last-ball-standing-") ? "last-ball-standing" : "marble-race");
+const simFromFile = (file: string) =>
+  file.startsWith("last-ball-standing-") ? "last-ball-standing" : file.startsWith("durability-lab-") ? "durability-lab" : "marble-race";
 
 const coverFor = (file: string) => {
   const p = join(coversDir, file.replace(/\.mp4$/, ".jpg"));
@@ -171,6 +172,7 @@ export const socialText = (file: string) => {
   const s = man.summary;
   const winner = s.winner ?? "Bilinmeyen";
   if ((meta?.simId ?? simFromFile(file)) === "last-ball-standing") return arenaSocial(st.settings.brandSignature?.trim(), man);
+  if ((meta?.simId ?? simFromFile(file)) === "durability-lab") return labSocial(st.settings.brandSignature?.trim(), man);
   const countries = Number(meta?.settings?.marbleCount ?? 16);
   const segs = (s.segments ?? []).filter((x) => x !== "start" && x !== "finish").length;
   const tag = asciiTag(winner);
@@ -216,5 +218,29 @@ const arenaSocial = (brand: string | undefined, man: Manifest) => {
     .join("\n\n");
   const hashtags = ["#lastballstanding", "#fizik", "#physics", "#simulasyon", "#satisfying", "#reels", "#shorts", "#tiktok", `#${winner.toLowerCase().replace(/[^a-zçğıöşü]/g, "")}`];
   const english = `${balls} balls, ${teams} colors, only one survives: ${tr[winner] ?? winner} wins! Which color did you pick?`;
+  return { titles, instagram, hashtags, english, winner, seed: seedNum };
+};
+
+/** Dayaniklilik testi icin sablon tabanli metin. Simulasyon oldugu acikca belirtilir. */
+const labSocial = (brand: string | undefined, man: Manifest) => {
+  const s = man.summary as Record<string, unknown>;
+  const results = (s.results as { material: string; thicknessMm: number; result: string }[] | undefined) ?? [];
+  const obj = String(s.object ?? "sıcak cisim");
+  const held = results.filter((r) => r.result === "DAYANDI").map((r) => r.material);
+  const winner = held.length ? held.join(", ") : "hiçbiri";
+  const seedNum = man.seed ?? "";
+  const pick = (arr: string[]) => arr[Math.abs([...seedNum].reduce((a, c) => a + c.charCodeAt(0), 0)) % arr.length];
+  const titles = [`${obj} vs ${results.length} malzeme: hangisi dayandı?`, `Kızgın top testi: dayanan ${winner}`, `${results.length} malzeme, tek soru: hangisi dayanır?`];
+  const lines = results.map((r) => `${r.material} ${r.thicknessMm} mm → ${r.result}`).join("\n");
+  const instagram = [
+    `${obj} aynı yükseklikten ${results.length} farklı malzemeye bırakıldı.\n${lines}`,
+    "Not: Bu bir 3D fizik simülasyonudur (basitleştirilmiş ısı iletimi + plaka mekaniği modeli), gerçek laboratuvar deneyi değildir.",
+    pick(["Sence hangisi dayanırdı? Yorumlara yaz!", "Tahminin tuttu mu? Yorumda söyle!"]),
+    brand ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const hashtags = ["#hanphysicsai", "#fizik", "#physics", "#simulasyon", "#bilim", "#malzeme", "#reels", "#shorts", "#tiktok"];
+  const english = `A hot ${obj} object dropped onto ${results.length} materials. Survived: ${winner}. 3D physics simulation, not a real experiment.`;
   return { titles, instagram, hashtags, english, winner, seed: seedNum };
 };

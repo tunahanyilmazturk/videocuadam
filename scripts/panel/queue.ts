@@ -21,6 +21,7 @@ const children = new Map<string, ChildProcess>();
 const STAGES: [RegExp, string][] = [
   [/Remotion paketi/, "Remotion paketi hazırlanıyor"],
   [/deneme \d+/, "Parkur ve fizik hesaplanıyor"],
+  [/deneme \d+\/\d+: .* hesaplaniyor/, "Isı iletimi ve mekanik hesaplanıyor"],
   [/GECERSIZ/, "Geçersiz deneme atlandı, yeniden hesaplanıyor"],
   [/kamera hesaplaniyor/, "Kamera hesaplanıyor"],
   [/ses sentezleniyor/, "Ses üretiliyor"],
@@ -184,8 +185,26 @@ const enqueueArenaBatch = (simId: string, rules: BatchRules, quality: Quality) =
 };
 
 /** Toplu uretim: farkli seed, yarisci, palet, sure ve parkur uzunlugu. */
-export const enqueueBatch = (simId: string, rules: BatchRules, quality: Quality) => {
+/**
+ * Dayaniklilik testi icin toplu uretim. Sonuclar seed'den bagimsiz oldugundan
+ * cesitlilik tema ve kamera ile saglanir; fizik ayarlari formdaki gibi kalir.
+ */
+const enqueueDurabilityBatch = (simId: string, rules: BatchRules, quality: Quality, base: Record<string, unknown>) => {
+  const batchId = randomUUID().slice(0, 6);
+  const themes = ["karanlik", "grafit", "bakir"];
+  const created: QueueItem[] = [];
+  for (let i = 0; i < rules.count; i++) {
+    const s: Record<string, unknown> = { ...defaultSettings(simId), ...base, seed: `${rules.base}-${i + 1}` };
+    if (rules.paletteRotate) s.theme = themes[i % themes.length];
+    if (rules.lengthVary) s.cameraStyle = i % 4 === 3 ? "sabit" : "sinematik";
+    created.push(enqueue(simId, s, quality, batchId));
+  }
+  return { batchId, created: created.length, skipped: 0 };
+};
+
+export const enqueueBatch = (simId: string, rules: BatchRules, quality: Quality, base: Record<string, unknown> = {}) => {
   if (simId === "last-ball-standing") return enqueueArenaBatch(simId, rules, quality);
+  if (simId === "durability-lab") return enqueueDurabilityBatch(simId, rules, quality, base);
   const batchId = randomUUID().slice(0, 6);
   const palettes = ["candy", "midnight", "sunset", "arctic"];
   const seen = new Set(getState().queue.filter((q) => q.simId === "marble-race" && q.status !== "cancelled" && q.status !== "failed").map((q) => planSig(String(q.settings.seed), Number(q.settings.lengthScale ?? 1))));

@@ -98,6 +98,80 @@ Bilmen gerekenler:
   çelik, bakır), zorluk, arena boyutu, engel türleri (aç/kapat), yer çekimi, sekme,
   sürtünme, kamera modu, sarsıntı, müzik ve efekt sesi, süre, seed.
 
+## 2d. Fizik Dayanıklılık Testleri (HAN PHYSICS AI)
+
+Aynı sıcak cisim (varsayılan: 10 kg, 1000 °C demir küre, Ø ~13.4 cm) cam bardakların
+ağzına konmuş 6 farklı levhanın üzerine aynı yükseklikten bırakılır. Her test
+5–7 sn, uzun süreçler "hızlandırılmış" etiketiyle gösterilir; sonunda karşılaştırma
+tablosu gelir. Sonuç (DAYANDI / DELİNDİ / KIRILDI / DEFORME OLDU) ve bardak durumu
+ayrı ayrı raporlanır.
+
+Panelde **Yeni Video Oluştur → Fizik Dayanıklılık Testleri** seç. Komut satırından:
+
+```powershell
+npm run produce -- --sim durability-lab --seed lab-1
+```
+
+```powershell
+npm run produce -- --sim durability-lab --seed lab-1 --no-render
+```
+
+Bilmen gerekenler:
+
+- **Sonuçlar önceden belirlenmez ve seed'e bağlı değildir.** Her malzeme için ayrı bir
+  ısı + mekanik hesap yapılır; seed yalnızca çatlak deseni, duman gibi görsel
+  rastgeleliği değiştirir. Aynı ayarlar her zaman aynı sonucu verir. Önizleme (taslak)
+  ve final render aynı bake verisini kullanır.
+- **Varsayılan örnek sonuçları (seed lab-1):** kağıt DELİNDİ, folyo DELİNDİ, PC DELİNDİ
+  (~3.6 sn, yumuşayıp yırtılma), kontrplak DELİNDİ (~32 sn, kömürleşen kesit),
+  alüminyum 3 mm DAYANDI (yüzey en çok ~207 °C), seramik 10 mm KIRILDI (temas ısıl
+  şoku + eğilme). Bardaklar: alüminyum dışındakiler kırıldı (top içine düştü veya ısıl
+  şok). Bu sonuçlar modelin çıktısıdır, gerçek deney sonucu değildir.
+- **Panelden değiştirilebilenler:** cisim şekli (küre/silindir/küp), malzemesi (demir,
+  çelik, bakır, alüminyum), kütle, sıcaklık, bırakma yüksekliği; malzeme sayısı (1–6),
+  her yuvanın türü ve kalınlığı; destek türü (cam bardak, borosilikat beher, çelik
+  halka), iç çap ve yükseklik; test süresi, test başına video süresi, en yüksek
+  hızlandırma, ağır çekim oranı, ortam sıcaklığı; kamera (sinematik/sabit), tema,
+  sarsıntı, ses seviyeleri; çözünürlük (720p/1080p/1440p dikey) ve FPS (30/60).
+  **Gelişmiş → Malzeme özelliklerini düzenle (JSON)** ile kütüphane değerlerinin üzerine
+  yazılabilir, ör. `{"kagit": {"sigmaU": 30e6, "ignitionC": 250}}` (SI birimleri).
+- Geçersiz kombinasyonlar (cisim bardağa sığmıyor, sıcaklık ergime noktasına yakın,
+  negatif özellik) üretime başlamadan Türkçe hata ile reddedilir.
+
+### Model (ne hesaplanıyor)
+
+- **Isı:** levhada eksenel simetrik r–z sonlu farklar (44 radyal hücre × kalınlık
+  katmanları). Cisimden levhaya hava boşluğu iletimi (en az 30 µm) + görünüm faktörlü
+  ışınım; yüzeylerde doğal taşınım ve ışınım kaybı. Cisim toplu (tek sıcaklık) kabul
+  edilir; demir/çelik özgül ısısı EN 1993-1-2'ye göre sıcaklığa bağlıdır (~735 °C
+  piki dahil).
+- **Organik malzemeler:** nem buharlaşması, piroliz gizli ısısı, kömür iletkenliği,
+  tutuşma sıcaklığı + gecikme, alev ısı akısı ve yanarak kesit kaybı.
+- **Mekanik:** Roark dairesel plak eğilmesi + büyük sehimde membran sertleşmesi,
+  plastik çökme yükü (pekleşmeli), membran yırtılması (gerilme/uzama), gevrek
+  malzemede eğilme + ısıl gerilme ile kırılma, ısıl delik (erime/yanma) cismin
+  yarıçapını aşınca düşme. Sıcaklıkla dayanım azalması tablolardan alınır.
+- **Bardak:** ağız, duvar ve taban düğümleri; ısıl gerilme, ağız darbesi, düşen cismin
+  tabana Hertz teması ve temas ısıl şoku (efüzivite ile temas sıcaklığı).
+
+### Sınırlar (dürüstçe)
+
+- Basitleştirilmiş bir mühendislik modelidir; **gerçek laboratuvar deneyi veya
+  bilimsel olarak doğrulanmış kesin sonuç değildir.** Videoda da "Basitleştirilmiş
+  fizik modeli · gerçek deney değildir" notu bulunur.
+- Malzeme değerleri tipik literatür değerleridir (kaynaklar
+  `src/sims/durability-lab/materials.ts` içinde her malzemenin `sources` alanında):
+  Engineering ToolBox, EN 1993-1-2, EN 1995-1-2, USDA Wood Handbook, NETZSCH / PC veri
+  sayfaları, 5052 üretici veri sayfaları, ISO 13006 / ISO 10545. Gerçek malzemeler
+  üretici, nem, lif yönü ve kusurlara göre belirgin farklılık gösterir.
+- İhmal edilenler / yaklaşık olanlar: sünme ve şekil değiştirme hızı etkileri, gevrek
+  kırılmanın istatistiksel (Weibull) dağılımı, cismin iç sıcaklık dağılımı (toplu
+  model), kontrplak kömürleşme hızı (doğrulanmadı), yüksek sıcaklık alüminyum
+  dayanım eğrileri (yaklaşık), alevin gerçek CFD'si.
+- Görsel tarafta parça hareketleri kinematiktir (çarpışmalı rijit cisim değil); sıcak
+  hava dalgalanması gerçek kırılma (refraction) olarak uygulanmadı. Duman/alev/kıvılcım
+  modelden gelen olay zamanlarına ve miktarlarına bağlıdır, abartılı patlama yoktur.
+
 ## 3. Günlük kullanım
 
 Her gün farklı bir video için yeni bir seed kullan. Tarih iyi bir seed'dir:

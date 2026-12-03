@@ -7,12 +7,15 @@ import { DEFAULT_CONFIG, PALETTES } from "../../src/sims/marble-race/config";
 import { COUNTRIES } from "../../src/sims/marble-race/countries";
 import { SEGMENT_TYPES } from "../../src/sims/marble-race/config";
 import { COLOR_SETS, DEFAULT_CONFIG as LBS, THEMES } from "../../src/sims/last-ball-standing/config";
+import { DEFAULT_CONFIG as DL, type DurabilityConfig, LAB_THEMES, validateConfig as validateDurability } from "../../src/sims/durability-lab/config";
+import { OBJECT_MATERIALS, SHEET_MATERIALS, SUPPORT_MATERIALS } from "../../src/sims/durability-lab/materials";
 
 export type Field =
   | { key: string; label: string; type: "int" | "number"; min: number; max: number; step?: number; def: number; hint?: string; advanced?: boolean }
   | { key: string; label: string; type: "select"; options: { value: string; label: string }[]; def: string; hint?: string; advanced?: boolean }
   | { key: string; label: string; type: "bool"; def: boolean; hint?: string; advanced?: boolean }
-  | { key: string; label: string; type: "seed"; def: string; hint?: string };
+  | { key: string; label: string; type: "seed"; def: string; hint?: string }
+  | { key: string; label: string; type: "json"; def: string; hint?: string; advanced?: boolean };
 
 export type SimDef = {
   id: string;
@@ -28,6 +31,52 @@ const paletteOptions = [
   { value: "auto", label: "Otomatik (seed'e göre)" },
   ...Object.keys(PALETTES).map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) })),
 ];
+
+const MAT_OPTIONS = Object.entries(SHEET_MATERIALS).map(([k, m]) => ({ value: k, label: m.name }));
+const DL_MAX = 6;
+
+/** Dayaniklilik testi alanlari: cisim, 6 malzeme yuvasi, destek, test, kamera, gorunum. */
+function durabilityFields(): Field[] {
+  const f: Field[] = [
+    { key: "objShape", label: "Cisim şekli", type: "select", options: [{ value: "kure", label: "Küre" }, { value: "silindir", label: "Silindir" }, { value: "kup", label: "Küp" }], def: DL.object.shape },
+    { key: "objMaterial", label: "Cisim malzemesi", type: "select", options: Object.entries(OBJECT_MATERIALS).map(([k, m]) => ({ value: k, label: m.name })), def: DL.object.material },
+    { key: "massKg", label: "Kütle (kg)", type: "number", min: 0.5, max: 50, step: 0.5, def: DL.object.massKg },
+    { key: "temperatureC", label: "Sıcaklık (°C)", type: "int", min: 20, max: 1400, step: 10, def: DL.object.temperatureC, hint: "Üst sınır cisim malzemesinin ergime noktasının 50 °C altıdır." },
+    { key: "dropHeightCm", label: "Bırakma yüksekliği (cm)", type: "number", min: 0, max: 50, step: 0.1, def: DL.object.dropHeightCm, hint: "Tüm testlerde aynıdır. 0.2 cm: levhaya nazikçe bırakma." },
+    { key: "materialCount", label: "Malzeme sayısı", type: "int", min: 1, max: DL_MAX, def: DL.materials.length },
+  ];
+  for (let i = 0; i < DL_MAX; i++) {
+    const d = DL.materials[i] ?? DL.materials[i % DL.materials.length];
+    f.push({ key: `mat${i + 1}`, label: `${i + 1}. malzeme`, type: "select", options: MAT_OPTIONS, def: d.id });
+    f.push({ key: `mat${i + 1}Mm`, label: `${i + 1}. malzeme kalınlığı (mm)`, type: "number", min: 0.01, max: 30, step: 0.01, def: d.thicknessMm });
+  }
+  f.push(
+    { key: "supportType", label: "Destek türü", type: "select", options: Object.entries(SUPPORT_MATERIALS).map(([k, m]) => ({ value: k, label: m.name })), def: DL.support.type },
+    { key: "supportDiameterCm", label: "Destek iç çapı (cm)", type: "number", min: 0, max: 40, step: 0.5, def: DL.support.innerDiameterCm, hint: "0 = otomatik (cismin sığabileceği en küçük çap, en az 15 cm)." },
+    { key: "supportHeightCm", label: "Destek yüksekliği (cm)", type: "number", min: 8, max: 40, step: 0.5, def: DL.support.heightCm },
+    { key: "maxSeconds", label: "Test süresi (simülasyon sn)", type: "int", min: 5, max: 600, def: DL.test.maxSeconds, hint: "Her malzeme bu süre boyunca hesaplanır; dayanırsa DAYANDI sayılır." },
+    { key: "videoSecondsPerTest", label: "Test başına video süresi (sn)", type: "number", min: 4, max: 10, step: 0.1, def: DL.test.videoSecondsPerTest },
+    { key: "maxCompression", label: "En yüksek hızlandırma (x)", type: "int", min: 1, max: 200, def: DL.test.maxCompression, hint: "Uzun testler bu orana kadar hızlandırılır; ekranda “hızlandırılmış” etiketi görünür." },
+    { key: "slowMotionRate", label: "Temas anı ağır çekim oranı", type: "number", min: 0.05, max: 1, step: 0.05, def: DL.test.slowMotionRate, advanced: true },
+    { key: "ambientC", label: "Ortam sıcaklığı (°C)", type: "int", min: -10, max: 45, def: DL.test.ambientC, advanced: true },
+    { key: "cameraStyle", label: "Kamera", type: "select", options: [{ value: "sinematik", label: "Sinematik (makro + yörünge)" }, { value: "sabit", label: "Sabit açı" }], def: DL.camera.style },
+    { key: "theme", label: "Görsel tema", type: "select", options: Object.values(LAB_THEMES).map((t) => ({ value: t.id, label: t.name })), def: DL.theme },
+    { key: "resolution", label: "Çözünürlük", type: "select", options: [{ value: "1080x1920", label: "1080×1920 (Full HD dikey)" }, { value: "720x1280", label: "720×1280 (HD dikey)" }, { value: "1440x2560", label: "1440×2560 (2K dikey)" }], def: "1080x1920" },
+    { key: "fps", label: "FPS", type: "select", options: [{ value: "60", label: "60 fps" }, { value: "30", label: "30 fps" }], def: "60" },
+    { key: "shake", label: "Darbe sarsıntısı", type: "bool", def: DL.camera.shake, advanced: true },
+    { key: "sfxVolume", label: "Ses efektleri", type: "number", min: 0, max: 1.5, step: 0.05, def: DL.audio.master, advanced: true },
+    { key: "ambienceVolume", label: "Ortam sesi", type: "number", min: 0, max: 1, step: 0.05, def: DL.audio.ambience, advanced: true },
+    {
+      key: "overrides",
+      label: "Malzeme özelliklerini düzenle (JSON)",
+      type: "json",
+      def: "{}",
+      advanced: true,
+      hint: 'Kütüphane değerlerinin üzerine yazar. Örnek: {"kagit": {"sigmaU": 30e6, "ignitionC": 250}}. Anahtarlar: ' + Object.keys(SHEET_MATERIALS).join(", ") + ". Birimler SI (Pa, °C, kg/m³, W/mK).",
+    },
+  );
+  return f;
+}
 
 export const SIMS: SimDef[] = [
   {
@@ -103,6 +152,17 @@ export const SIMS: SimDef[] = [
       { key: "sfxVolume", label: "Ses efektleri", type: "number", min: 0, max: 1.5, step: 0.05, def: LBS.audio.master, advanced: true },
     ],
   },
+  {
+    id: "durability-lab",
+    title: "Fizik Dayanıklılık Testleri",
+    status: "ready",
+    description:
+      "Aynı sıcak cisim (varsayılan 10 kg, 1000 °C demir top) farklı malzemelerin üzerine bırakılır. Sonuç ısı iletimi + plaka mekaniği modelinden hesaplanır; önceden belirlenmez.",
+    fields: [
+      { key: "seed", label: "Seed", type: "seed", def: "", hint: "Seed yalnızca görsel rastgeleliği (çatlak deseni, duman) değiştirir; sonuçlar fizik parametrelerinden hesaplanır." },
+      ...durabilityFields(),
+    ],
+  },
   { id: "colored-balls", title: "Renkli Toplar", status: "planned", description: "Renk gruplarının yarışı.", fields: [], note: "Henüz geliştirilmedi." },
   { id: "team-logo", title: "Takım ve Logo Yarışı", status: "planned", description: "Özel takım ve logo ile yarış.", fields: [], note: "Henüz geliştirilmedi." },
   { id: "elimination", title: "Eleme Yarışı", status: "planned", description: "Son top kalana kadar eleme.", fields: [], note: "Henüz geliştirilmedi." },
@@ -154,7 +214,21 @@ export const validateSettings = (simId: string, input: Record<string, unknown>, 
       if (!ok) throw new Error(`${f.label} için geçersiz değer.`);
     } else if (f.type === "bool") {
       out[f.key] = !!v;
+    } else if (f.type === "json") {
+      const txt = typeof v === "string" ? v.trim() || "{}" : JSON.stringify(v ?? {});
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(txt);
+      } catch {
+        throw new Error(`${f.label}: geçerli bir JSON değil.`);
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(`${f.label}: bir nesne olmalı ({ ... }).`);
+      out[f.key] = txt;
     }
+  }
+  if (simId === "durability-lab") {
+    // asil fizik dogrulamasi (ergime, bardak capi, ozellik araliklari) uretim sirasinda da yapilir
+    validateDurability(buildConfig(simId, out)["durability-lab"] as DurabilityConfig);
   }
   if (simId === "marble-race" && out.palette !== "auto" && !(String(out.palette) in PALETTES)) throw new Error("Geçersiz renk paleti.");
   if (simId === "last-ball-standing" && Number(out.ballCount) % Number(out.teams) !== 0) {
@@ -167,6 +241,29 @@ export const validateSettings = (simId: string, input: Record<string, unknown>, 
 
 /** Ayarlardan produce.ts icin config nesnesi uretir. */
 export const buildConfig = (simId: string, s: Record<string, unknown>) => {
+  if (simId === "durability-lab") {
+    const [w, h] = String(s.resolution ?? "1080x1920").split("x").map(Number);
+    const n = Number(s.materialCount ?? DL.materials.length);
+    const materials = Array.from({ length: n }, (_, i) => ({ id: String(s[`mat${i + 1}`]), thicknessMm: Number(s[`mat${i + 1}Mm`]), sizeCm: 0 }));
+    const ov = typeof s.overrides === "string" ? JSON.parse(s.overrides.trim() || "{}") : (s.overrides ?? {});
+    const cfg: DurabilityConfig = {
+      object: { shape: String(s.objShape) as DurabilityConfig["object"]["shape"], material: String(s.objMaterial), massKg: Number(s.massKg), temperatureC: Number(s.temperatureC), dropHeightCm: Number(s.dropHeightCm) },
+      materials,
+      overrides: ov,
+      support: { type: String(s.supportType), innerDiameterCm: Number(s.supportDiameterCm), heightCm: Number(s.supportHeightCm) },
+      test: {
+        maxSeconds: Number(s.maxSeconds),
+        videoSecondsPerTest: Number(s.videoSecondsPerTest),
+        slowMotionRate: Number(s.slowMotionRate),
+        maxCompression: Number(s.maxCompression),
+        ambientC: Number(s.ambientC),
+      },
+      camera: { style: String(s.cameraStyle) === "sabit" ? "sabit" : "sinematik", shake: !!s.shake },
+      theme: String(s.theme),
+      audio: { master: Number(s.sfxVolume), ambience: Number(s.ambienceVolume) },
+    };
+    return { video: { width: w, height: h, fps: Number(s.fps) }, "durability-lab": cfg };
+  }
   if (simId === "last-ball-standing") {
     return {
       video: { targetDuration: Number(s.duration) },
