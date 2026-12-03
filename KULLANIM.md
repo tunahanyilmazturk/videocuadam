@@ -1,0 +1,95 @@
+# Marble Race – Kullanım Kılavuzu
+
+Bu proje, seed (tohum) değerinden otomatik olarak 3D fizik yarışı videosu üretir.
+Çıktı: 1080×1920, 60 FPS, H.264 + AAC MP4 (Reels / TikTok / Shorts için).
+
+## 1. Bir kerelik kurulum (yeni bilgisayarda)
+
+Gerekenler:
+- **Node.js** (LTS sürümü) — https://nodejs.org
+- **Git** — https://git-scm.com
+
+Projeyi indir ve kur (PowerShell):
+
+```powershell
+git clone https://github.com/tunahanyilmazturk/videocuadam.git
+cd videocuadam
+npm install
+```
+
+`npm install` sırasında bayraklar otomatik olarak `public/flags` klasörüne kopyalanır.
+Remotion ilk render'da kendi Chromium'unu indirir; bu biraz zaman alabilir.
+
+## 2. İlk videoyu üret
+
+```powershell
+npm run produce -- --seed 42
+```
+
+Bu komut sırayla şunları yapar:
+1. Seed'e göre parkuru üretir.
+2. Fiziği hesaplar (yarış sonucu burada belirlenir).
+3. Kamerayı ve sesi üretir.
+4. Videoyu render eder.
+
+Çıktı: **`out\marble-race-42.mp4`**
+
+Ortalama süre: bu makinede yaklaşık 3 dakika (fizik birkaç saniye sürer, asıl süre render).
+
+## 3. Günlük kullanım
+
+Her gün farklı bir video için yeni bir seed kullan. Tarih iyi bir seed'dir:
+
+```powershell
+npm run produce -- --seed 2026-12-04
+```
+
+Seed verilmezse bugünün tarihi kullanılır.
+
+**Önemli:** Aynı seed + aynı ayar = birebir aynı parkur, aynı yarış, aynı kazanan.
+Aynı videoyu tekrar üretmek istersen aynı seed'i kullan.
+
+## 4. Seçenekler
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run produce -- --seed 7` | Tek video üretir |
+| `npm run produce -- --batch 5 --seed haftalik` | 5 farklı video üretir (`haftalik-1` … `haftalik-5`) |
+| `npm run produce -- --seed 7 --preview` | Yarım çözünürlükte hızlı kontrol render'ı |
+| `npm run produce -- --seed 7 --no-render` | Sadece fizik + kamera + ses, video render etmez (saniyeler sürer) |
+| `npm run produce -- --seed 7 --duration 40` | Hedef video süresini değiştirir (saniye) |
+| `npm run produce -- --seed 7 --config configs\ornek-kisa.json` | Ayar dosyası kullanır |
+| `npm run produce -- --seed 7 --concurrency 4` | Render'da kullanılacak iş parçacığı sayısı |
+| `npm run studio` | Remotion Studio'da son üretilen yarışı önizler |
+
+Hazır ayar dosyaları `configs\` klasöründe:
+- `ornek-kisa.json` — 12 ülke, kısa video, sunset paleti
+- `ornek-sabit-parkur.json` — parkur bölüm sırası sabitlenmiş, midnight paleti
+
+Kendi ayar dosyanı aynı formatta oluşturabilirsin; değiştirilebilir alanlar
+`src\sims\marble-race\config.ts` içinde açıklanmıştır.
+
+## 5. Çıktılar nerede?
+
+| Dosya | Açıklama |
+|---|---|
+| `out\<runId>.mp4` | Sosyal medyaya yüklenecek video |
+| `public\runs\<runId>\` | Ara veriler (fizik kaydı, kamera, ses, manifest) |
+| `public\runs\latest.json` | En son üretilen yarışın kimliği |
+
+`runId` şu biçimdedir: `marble-race-<seed>` (ör. `marble-race-42`).
+
+## 6. Sorun giderme
+
+- **"run bulunamadı" hatası (Studio veya render):** Önce `npm run produce -- --seed <seed>` çalıştır.
+- **"Hedef sureye uygun yaris uretilemedi":** Başka bir seed dene (ör. `--seed 43`).
+- **"N yarisci icin yeterli ulke yok":** `marbleCount` değerini 40'tan küçük tut
+  veya `countries` listesini genişlet.
+- **Render çok yavaş:** `--preview` kullan veya `--concurrency` değerini artır (CPU çekirdek sayısına göre).
+- **Video siyah/boş çıktı:** `npm install` komutunu tekrar çalıştır; bayrak dosyaları eksik olabilir.
+- **Temiz başlangıç:** `public\runs` ve `out` klasörlerini silip yeniden üretebilirsin; kaynak koda dokunmaz.
+
+## 7. Yeni simülasyon türü eklemek
+
+Domino, eleme yarışı gibi yeni türler için [README.md](README.md) dosyasındaki
+"Yeni simülasyon eklemek" bölümüne bak.
