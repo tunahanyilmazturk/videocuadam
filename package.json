@@ -10,7 +10,8 @@
     "bake": "tsx scripts/produce.ts --no-render",
     "produce": "tsx scripts/produce.ts",
     "studio": "remotion studio src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "panel": "tsx scripts/panel.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",

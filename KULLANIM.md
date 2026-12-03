@@ -36,6 +36,24 @@ Bu komut sırayla şunları yapar:
 
 Ortalama süre: bu makinede yaklaşık 3 dakika (fizik birkaç saniye sürer, asıl süre render).
 
+## 2b. Kontrol paneli (önerilen)
+
+Komut yazmak istemezsen tarayıcıdan kullan:
+
+```powershell
+npm run panel
+```
+
+Sonra tarayıcıda **http://localhost:4000** adresini aç.
+
+- Soldan seed, süre, palet ve yarışçı sayısını seç, **Üretimi başlat**'a bas.
+- Sağda üretimin ilerlemesini (yüzde ve aşama) canlı izlersin, istersen iptal edebilirsin.
+- Altta üretilen tüm videoları oynatabilir ve indirebilirsin.
+- Panel sadece bu bilgisayardan erişilir (127.0.0.1). Durdurmak için terminalde Ctrl+C.
+- Aynı anda tek üretim çalışır; biri bitmeden diğerini başlatamazsın.
+
+Panelin üstündeki kutuda, yazdığın seçimlerin karşılık geldiği komut görünür.
+
 ## 3. Günlük kullanım
 
 Her gün farklı bir video için yeni bir seed kullan. Tarih iyi bir seed'dir:

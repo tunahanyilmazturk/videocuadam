@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marble Race · Kontrol Paneli</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --line: #262b38; --text: #e8ebf2; --muted: #8a92a6;
+    --accent: #ffd23f; --ok: #3ddc97; --err: #ff6b6b; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, "Segoe UI", Inter, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  header span { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 380px 1fr; gap: 20px; padding: 20px 28px; max-width: 1400px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: #0c0e14; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-size: 14px; }
+  .check input { width: auto; }
+  button { font: inherit; border: 0; border-radius: 9px; padding: 11px 16px; cursor: pointer; font-weight: 700; }
+  .primary { background: var(--accent); color: #141414; width: 100%; margin-top: 18px; font-size: 16px; }
+  .primary:disabled { opacity: .45; cursor: not-allowed; }
+  .ghost { background: #232838; color: var(--text); }
+  .danger { background: #3a1f24; color: #ffb4b4; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .cmd { background: #0c0e14; border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; font: 12.5px/1.5 Consolas, monospace; color: #b9c2d6; margin-top: 16px; word-break: break-all; }
+  .job { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .job-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #232838; }
+  .badge.running { color: var(--accent); }
+  .badge.done { color: var(--ok); }
+  .badge.error, .badge.cancelled { color: var(--err); }
+  .bar { height: 8px; background: #0c0e14; border-radius: 8px; overflow: hidden; margin: 12px 0 8px; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #ffd23f, #ffb703); width: 0; transition: width .4s; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { background: #0c0e14; border-radius: 8px; padding: 10px; max-height: 220px; overflow: auto; font: 12px/1.45 Consolas, monospace; color: #aab3c7; margin: 8px 0 0; white-space: pre-wrap; }
+  .videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .vcard { background: #0c0e14; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .vcard video { width: 100%; aspect-ratio: 9 / 16; background: #000; display: block; }
+  .vcard .body { padding: 10px; font-size: 13px; }
+  .vcard .name { font-weight: 700; word-break: break-all; }
+  .vcard .sub { color: var(--muted); margin-top: 3px; }
+  .vcard a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .empty { color: var(--muted); font-size: 14px; padding: 10px 0; }
+  .err-msg { color: var(--err); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Marble Race · Kontrol Paneli</h1>
+  <span>yerel panel · sadece bu bilgisayardan erişilir</span>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>Yeni video</h2>
+
+      <label for="seeds">Seed (virgül veya boşlukla birden fazla yazılabilir)</label>
+      <input id="seeds" placeholder="ör. 42 veya 2026-12-04" />
+      <div class="hint">Aynı seed her zaman aynı yarışı verir. Boş bırakırsan bugünün tarihi kullanılır.</div>
+
+      <div class="row">
+        <div>
+          <label for="duration">Süre (sn)</label>
+          <input id="duration" type="number" min="20" max="60" value="34" />
+        </div>
+        <div>
+          <label for="marbles">Yarışçı sayısı</label>
+          <input id="marbles" type="number" min="2" max="40" value="16" />
+        </div>
+      </div>
+
+      <label for="palette">Renk paleti</label>
+      <select id="palette">
+        <option value="auto">Otomatik (seed'e göre)</option>
+        <option value="candy">Candy</option>
+        <option value="midnight">Midnight</option>
+        <option value="sunset">Sunset</option>
+        <option value="arctic">Arctic</option>
+      </select>
+
+      <label for="config">Hazır ayar dosyası</label>
+      <select id="config"><option value="">Yok (varsayılan)</option></select>
+
+      <label class="check"><input id="preview" type="checkbox" /> Önizleme (yarım çözünürlük, hızlı)</label>
+      <label class="check"><input id="bakeOnly" type="checkbox" /> Sadece fizik (video üretme)</label>
+
+      <button class="primary" id="start">Üretimi başlat</button>
+      <div class="err-msg" id="formErr"></div>
+
+      <div class="cmd" id="cmdPreview"></div>
+    </section>
+  </div>
+
+  <div>
+    <section style="margin-bottom:20px">
+      <h2>Üretimler</h2>
+      <div id="jobs"><div class="empty">Henüz bir üretim yok.</div></div>
+    </section>
+
+    <section>
+      <h2>Videolar</h2>
+      <div id="videos" class="videos"><div class="empty">Henüz video yok.</div></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let activeId = null;
+let poll = null;
+
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "hata");
+  return data;
+};
+
+const fmtSize = (b) => (b / 1024 / 1024).toFixed(1) + " MB";
+const fmtDate = (ms) => new Date(ms).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const buildCmd = () => {
+  const seeds = $("seeds").value.trim() || "<bugun>";
+  const parts = ["npm run produce --", "--seed", seeds];
+  if ($("duration").value && $("duration").value !== "34") parts.push("--duration", $("duration").value);
+  if ($("preview").checked) parts.push("--preview");
+  if ($("bakeOnly").checked) parts.push("--no-render");
+  return parts.join(" ");
+};
+
+const refreshCmd = () => ($("cmdPreview").textContent = buildCmd());
+
+const loadMeta = async () => {
+  const m = await api("/api/meta");
+  const sel = $("config");
+  m.configs.forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c;
+    o.textContent = c;
+    sel.appendChild(o);
+  });
+  renderVideos(m.videos);
+  $("start").disabled = m.busy;
+};
+
+const renderVideos = (videos) => {
+  const box = $("videos");
+  if (!videos.length) {
+    box.innerHTML = '<div class="empty">Henüz video yok. Soldan bir seed girip üretimi başlat.</div>';
+    return;
+  }
+  box.innerHTML = videos
+    .map(
+      (v) => `
+      <div class="vcard">
+        <video src="/out/${encodeURIComponent(v.name)}" controls preload="metadata" playsinline></video>
+        <div class="body">
+          <div class="name">${esc(v.name)}</div>
+          <div class="sub">${fmtSize(v.size)} · ${fmtDate(v.mtime)}</div>
+          <div style="margin-top:8px"><a href="/out/${encodeURIComponent(v.name)}" download>İndir</a></div>
+        </div>
+      </div>`,
+    )
+    .join("");
+};
+
+const renderJob = (j, tail) => {
+  const pct = j.status === "done" ? 100 : j.progress || 0;
+  const badgeText = { running: "çalışıyor", done: "tamamlandı", error: "hata", cancelled: "iptal" }[j.status] || j.status;
+  const logHtml = tail ? `<details><summary>Ayrıntılı çıktı</summary><pre>${esc(tail.join("\n"))}</pre></details>` : "";
+  const cancel = j.status === "running" ? `<button class="ghost danger" data-cancel="${j.id}" style="margin-top:12px">İptal et</button>` : "";
+  return `
+    <div class="job">
+      <div class="job-head">
+        <strong>${esc(j.label)}</strong>
+        <span class="badge ${j.status}">${badgeText}</span>
+      </div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <div class="meta"><span>${esc(j.stage)}</span><span>${pct}% · ${j.elapsed} sn</span></div>
+      ${cancel}
+      ${logHtml}
+    </div>`;
+};
+
+const pollJob = async () => {
+  if (!activeId) return;
+  try {
+    const j = await api(`/api/jobs/${activeId}?tail=1`);
+    $("jobs").innerHTML = renderJob(j, j.log);
+    if (j.status !== "running") {
+      clearInterval(poll);
+      poll = null;
+      activeId = null;
+      $("start").disabled = false;
+      const meta = await api("/api/meta");
+      renderVideos(meta.videos);
+      if (j.status === "error") $("formErr").textContent = "Üretim hata verdi. Ayrıntılı çıktıya bak.";
+    }
+  } catch (e) {
+    $("formErr").textContent = e.message;
+  }
+};
+
+$("start").addEventListener("click", async () => {
+  $("formErr").textContent = "";
+  $("start").disabled = true;
+  try {
+    const body = {
+      seeds: $("seeds").value.trim(),
+      duration: Number($("duration").value),
+      marbleCount: Number($("marbles").value),
+      palette: $("palette").value,
+      preview: $("preview").checked,
+      bakeOnly: $("bakeOnly").checked,
+      configFile: $("config").value || undefined,
+    };
+    const { id } = await api("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    activeId = id;
+    $("jobs").innerHTML = '<div class="empty">Başlatılıyor…</div>';
+    poll = setInterval(pollJob, 1200);
+    pollJob();
+  } catch (e) {
+    $("formErr").textContent = e.message;
+    $("start").disabled = false;
+  }
+});
+
+$("jobs").addEventListener("click", async (e) => {
+  const id = e.target.getAttribute && e.target.getAttribute("data-cancel");
+  if (!id) return;
+  await api(`/api/jobs/${id}/cancel`, { method: "POST" });
+  pollJob();
+});
+
+["seeds", "duration", "preview", "bakeOnly"].forEach((id) => $(id).addEventListener("input", refreshCmd));
+$("preview").addEventListener("change", refreshCmd);
+$("bakeOnly").addEventListener("change", refreshCmd);
+refreshCmd();
+loadMeta().catch((e) => ($("formErr").textContent = e.message));
+</script>
+</body>
+</html>
