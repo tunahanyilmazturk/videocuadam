@@ -39,7 +39,8 @@ export const marbleRaceProducer: SimulationProducer<MarbleRaceConfig> = {
 
     const slowWin = 1.2;
     const slowExtra = cfg.finish.slowMotion ? slowWin * (1 / cfg.finish.slowMotionRate - 1) : 0;
-    const overhead = cfg.finish.afterWinner + slowExtra + cfg.finish.celebration;
+    const intro = Math.max(0, cfg.presentation?.intro ?? 0);
+    const overhead = intro + cfg.finish.afterWinner + slowExtra + cfg.finish.celebration;
     const targetTw = video.targetDuration - overhead;
     const minTw = video.minDuration - overhead;
     const maxTw = video.maxDuration - overhead - 0.5;
@@ -70,6 +71,8 @@ export const marbleRaceProducer: SimulationProducer<MarbleRaceConfig> = {
 
     // zaman cizelgesi
     const specs: TimelineSpec[] = [];
+    // giris: yaris donuk (t = 0) beklerken tanitim ve geri sayim
+    if (intro > 0) specs.push({ phase: "intro", rate: 0, simStart: 0, duration: intro });
     if (cfg.finish.slowMotion) {
       const a = Tw - 0.8;
       const b = a + slowWin;
@@ -154,6 +157,12 @@ export const marbleRaceProducer: SimulationProducer<MarbleRaceConfig> = {
       winnerTime: Tw,
       leadChanges: bake.leadChanges,
       track: g.spec,
+      style: cfg.presentation?.style ?? "klasik",
+      focus: (() => {
+        const iso = (cfg.presentation?.focus || cfg.mustInclude[0] || "").toLowerCase();
+        const i = countries.findIndex((c) => c.iso2 === iso);
+        return i >= 0 ? i : undefined;
+      })(),
       files: { marbles: `${base}/marbles.bin`, camera: `${base}/camera.bin`, audio: `${base}/audio.wav` },
       stats,
     };

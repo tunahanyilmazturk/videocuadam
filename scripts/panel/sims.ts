@@ -88,7 +88,18 @@ export const SIMS: SimDef[] = [
       { key: "seed", label: "Seed", type: "seed", def: "", hint: "Aynı seed her zaman aynı yarışı verir." },
       { key: "duration", label: "Video süresi (sn)", type: "int", min: 25, max: 45, def: 34 },
       { key: "marbleCount", label: "Yarışçı sayısı", type: "int", min: 2, max: 40, def: DEFAULT_CONFIG.marbleCount },
-      { key: "palette", label: "Renk paleti", type: "select", options: paletteOptions, def: "auto" },
+      {
+        key: "style",
+        label: "Sunum stili",
+        type: "select",
+        options: [
+          { value: "gala", label: "Gala (Türkçe, giriş + geri sayım)" },
+          { value: "klasik", label: "Klasik (İngilizce)" },
+        ],
+        def: "gala",
+        hint: "Gala: 3-2-1 girişi, Türkiye sabit satırda, yarış içi olay kartları.",
+      },
+      { key: "palette", label: "Renk paleti", type: "select", options: paletteOptions, def: "auto", hint: "Gala stiliyle en iyi 'Gala' paleti uyar." },
       { key: "lengthScale", label: "Parkur uzunluğu çarpanı", type: "number", min: 0.6, max: 1.5, step: 0.05, def: 1, advanced: true, hint: "Büyük değer daha uzun parkur demektir." },
       { key: "gravity", label: "Yer çekimi", type: "number", min: 9.81, max: 30, step: 0.5, def: DEFAULT_CONFIG.physics.gravity, advanced: true, hint: "Gerçek değer 9.81; daha yüksek değer bilyeleri hızlandırır." },
       { key: "cameraDistance", label: "Kamera uzaklığı", type: "number", min: 0.8, max: 2.2, step: 0.05, def: DEFAULT_CONFIG.camera.distanceScale, advanced: true },
@@ -286,7 +297,9 @@ export const buildConfig = (simId: string, s: Record<string, unknown>) => {
     video: { targetDuration: Number(s.duration) },
     "marble-race": {
       marbleCount: Number(s.marbleCount),
-      palette: String(s.palette),
+      palette: String(s.style ?? "klasik") === "gala" && String(s.palette) === "auto" ? "gala" : String(s.palette),
+      presentation:
+        String(s.style ?? "klasik") === "gala" ? { style: "gala", intro: 2.4, focus: "tr" } : { style: "klasik", intro: 0, focus: "" },
       track: { lengthScale: Number(s.lengthScale ?? 1) },
       physics: { gravity: Number(s.gravity ?? DEFAULT_CONFIG.physics.gravity) },
       camera: { distanceScale: Number(s.cameraDistance ?? DEFAULT_CONFIG.camera.distanceScale), shake: !!(s.shake ?? true) },

@@ -16,7 +16,7 @@ export const SEGMENT_TYPES = [
 ] as const;
 export type SegmentType = (typeof SEGMENT_TYPES)[number] | "start" | "finish";
 
-export type PaletteName = "candy" | "midnight" | "sunset" | "arctic";
+export type PaletteName = "candy" | "midnight" | "sunset" | "arctic" | "gala";
 
 export type Palette = {
   name: PaletteName;
@@ -97,7 +97,25 @@ export const PALETTES: Record<PaletteName, Palette> = {
     keyLight: "#ffffff",
     rimLight: "#9ad8ff",
   },
+  /** gece yarisi yayini: fildisi, grafit ve sampanya altini */
+  gala: {
+    name: "gala",
+    skyTop: "#05060a",
+    skyBottom: "#1a1f2b",
+    fog: "#10141c",
+    ground: "#0b0e14",
+    track: ["#ece6d8", "#3a4352", "#c9a25a", "#56657a", "#f4efe4"],
+    trackInner: "#f7f3ea",
+    metal: "#d9d2c3",
+    accent: "#f2c46d",
+    neon: "#f6d58e",
+    glass: "#dfe7ef",
+    keyLight: "#fff3e0",
+    rimLight: "#8fa6c6",
+  },
 };
+
+export type RaceStyle = "klasik" | "gala";
 
 export type MarbleRaceConfig = {
   /** yarisci sayisi (2-24) */
@@ -135,6 +153,14 @@ export type MarbleRaceConfig = {
     maxSimTime: number;
   };
   palette: PaletteName | "auto";
+  /** gorsel anlatim: klasik (Ingilizce HUD) veya gala (Turkce yayin HUD'u + giris kancasi) */
+  presentation: {
+    style: RaceStyle;
+    /** yaris baslamadan once tanitim + geri sayim (sn); 0 = yok */
+    intro: number;
+    /** sabit satirda takip edilen ulke (iso2); bos = mustInclude'daki ilk ulke */
+    focus: string;
+  };
   camera: {
     fov: number;
     distanceScale: number;
@@ -193,6 +219,7 @@ export const DEFAULT_CONFIG: MarbleRaceConfig = {
     maxSimTime: 75,
   },
   palette: "auto",
+  presentation: { style: "klasik", intro: 0, focus: "" },
   camera: {
     fov: 42,
     distanceScale: 1.45,

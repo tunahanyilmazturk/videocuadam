@@ -88,6 +88,8 @@ export const IntroHud: React.FC<{ run: DlRun; vt: number; seg: Segment }> = ({ r
   const b = ease((k - 0.35) / 0.45) * out;
   const c = ease((k - 0.7) / 0.5) * out;
   const title = `${run.object.mass} KG – ${Math.round(run.object.T0)}°C`;
+  // ayni malzemenin kalinlik serisi: soru ve alt baslik buna gore degisir
+  const series = run.stations.length > 1 && run.stations.every((s) => s.materialId === run.stations[0].materialId);
   return (
     <>
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760, background: "linear-gradient(180deg, rgba(0,0,0,0.65), rgba(0,0,0,0))" }} />
@@ -107,11 +109,12 @@ export const IntroHud: React.FC<{ run: DlRun; vt: number; seg: Segment }> = ({ r
           {title}
         </div>
         <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 34, color: "#cfd6df", marginTop: 6, letterSpacing: 1 }}>
-          KIZGIN {run.object.materialName.toUpperCase()} {run.object.shape === "kure" ? "TOP" : run.object.shape === "kup" ? "KÜP" : "SİLİNDİR"} vs {run.stations.length} MALZEME
+          KIZGIN {run.object.materialName.toUpperCase()} {run.object.shape === "kure" ? "TOP" : run.object.shape === "kup" ? "KÜP" : "SİLİNDİR"} vs{" "}
+          {series ? `${run.stations.length} KALINLIKTA ${run.stations[0].short}` : `${run.stations.length} MALZEME`}
         </div>
       </div>
       <div style={{ position: "absolute", top: 520, left: 0, right: 0, textAlign: "center", opacity: b, transform: `translateY(${(1 - b) * 20}px)` }}>
-        <span style={{ fontFamily: INTER, fontWeight: 900, fontSize: 72, color: "#ffffff", textShadow: "0 6px 30px rgba(0,0,0,0.7)" }}>Hangisi dayanacak?</span>
+        <span style={{ fontFamily: INTER, fontWeight: 900, fontSize: 72, color: "#ffffff", textShadow: "0 6px 30px rgba(0,0,0,0.7)" }}>{series ? "Kaç milimetre yeter?" : "Hangisi dayanacak?"}</span>
       </div>
       <div style={{ position: "absolute", left: 60, right: 60, top: 1290, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 14, opacity: c }}>
         {run.stations.map((s) => (

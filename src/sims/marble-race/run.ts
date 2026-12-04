@@ -30,6 +30,10 @@ export type RunData = {
   winnerTime: number;
   leadChanges: { t: number; m: number }[];
   track: TrackSpec;
+  /** sunum stili; eski run dosyalarinda yoktur (klasik kabul edilir) */
+  style?: "klasik" | "gala";
+  /** sabit satirda takip edilen yarisci (countries indeksi) */
+  focus?: number;
   files: { marbles: string; camera: string; audio: string };
   stats: Record<string, unknown>;
 };

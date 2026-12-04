@@ -10,6 +10,7 @@ import { MeshPhysicalMaterial } from "three";
 import { simTimeAt } from "../../../core/timeline";
 import { rankAt } from "../run";
 import { Celebration3D } from "./Celebration3D";
+import { GalaCelebrationHud, GalaRaceHud } from "./GalaHud";
 import { CelebrationHud, RaceHud } from "./Hud";
 import { loadFlagTextures, loadRun, useAsset, waitForFonts } from "./loaders";
 import { MaterialLibrary } from "./materials";
@@ -95,7 +96,13 @@ const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>
           </>
         )}
       </ThreeCanvas>
-      {celebrating ? (
+      {run.style === "gala" ? (
+        celebrating ? (
+          <GalaCelebrationHud run={run} sampler={sampler} time={celTime} fps={fps} />
+        ) : (
+          <GalaRaceHud run={run} sampler={sampler} frame={frame} fps={fps} t={t} part={part} order={order} s={sample.s} />
+        )
+      ) : celebrating ? (
         <CelebrationHud run={run} time={celTime} fps={fps} />
       ) : (
         <RaceHud run={run} sampler={sampler} frame={frame} fps={fps} t={t} phase={part.phase} order={order} s={sample.s} />

@@ -12,7 +12,7 @@ export type TimelinePart = {
   simStart: number;
   /** 1 = gercek zaman, 0.35 = yavas cekim, 0 = donmus */
   rate: number;
-  phase: "race" | "slowmo" | "celebration";
+  phase: "intro" | "race" | "slowmo" | "celebration";
 };
 
 export type Timeline = {

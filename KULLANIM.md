@@ -69,6 +69,15 @@ Notlar:
 - Sosyal medya metinleri şablon tabanlıdır, yapay zeka ile üretilmez.
 - **Fizik Dayanıklılık Testleri** formunda sağ üstte **Sonuç tahmini** kartı vardır: ayar değiştikçe (yaklaşık yarım saniyede) render etmeden hangi malzemenin dayanacağını, bardak durumunu ve tahmini video süresini gösterir. Video aynı hesabı kullanır; tahmin ile videodaki sonuç aynıdır. Geçersiz bir ayar burada hemen hata olarak görünür. Malzemeler tablo olarak düzenlenir; **Hazır setler** (ör. alüminyum veya ahşap kalınlık serisi) tek tıkla yüklenir.
 
+### Ülke yarışı: Gala stili
+
+**Ülkelerin Top Yarışı** formunda **Sunum stili** alanı vardır (varsayılan: Gala).
+
+- **Gala**: Türkçe yayın görünümü. 2,4 sn'lik giriş ("16 ÜLKE / TEK KAZANAN", bayrak ızgarası) ve 3-2-1 geri sayım ile başlar. Solda ilk 5 sıralaması ve ▲▼ hareketleri görünür. Türkiye ilk 5'te olmasa da altta sabit satırda takip edilir. Yarış sırasında kartlar çıkar: yeni lider, yarı yol (ilk üç), son düzlük, Türkiye yükseldi. Sonda şampiyon, podyum, Türkiye'nin sırası ve yorum çağrısı gelir. Palet "Otomatik" ise gece/altın **Gala** paleti kullanılır.
+- **Klasik**: önceki İngilizce görünüm.
+
+Kazanan yine tamamen fizik motorundan gelir; stil sonucu değiştirmez. Komut satırından: `npm run produce -- --seed gala-3 --config configs/gala-ulkeler.json --concurrency 4`.
+
 ## 2c. Hayatta Kalma Arenası (Last Ball Standing)
 
 Renkli takımlardan oluşan toplar dairesel, üç katmanlı mekanik bir arenaya düşer.

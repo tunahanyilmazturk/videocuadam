@@ -202,8 +202,24 @@ export const synthesizeAudio = (opts: {
     mix.addStereo(0, L, R, 0.9 * A.rolling);
   }
 
+  // ---------------------------------------------------------- giris: geri sayim
+  const introPart = timeline.parts.find((p) => p.phase === "intro");
+  if (introPart) {
+    const I = introPart.videoEnd;
+    // acilis: kisa, derin vurgu (ilk kare hareketli olsun)
+    const hit = modal([{ f: 55, a: 1, tau: 0.45 }, { f: 110, a: 0.4, tau: 0.25 }, { f: 2400, a: 0.04, tau: 0.03 }], 1.2, 0.004);
+    mix.add(0.02, hit, 0.26, 0);
+    // 3-2-1 tiklari (son giris saniyesinde)
+    [3, 2, 1].forEach((_, i) => {
+      const tick = modal([{ f: midi(79), a: 1, tau: 0.09 }, { f: midi(79) * 2.01, a: 0.35, tau: 0.05 }], 0.3, 0.002);
+      mix.add(I - 1.08 + i * 0.36, tick, 0.16, 0);
+    });
+  }
+
   // ---------------------------------------------------------- kapi + baslangic
   {
+    // GATE_TIME simulasyon zamanidir; giris varsa videoda daha gec duser
+    const gateV = videoTimesOf(timeline, GATE_TIME)[0]?.videoT ?? GATE_TIME;
     const r = rng.fork("gate");
     const clack = modal(
       [
@@ -214,7 +230,7 @@ export const synthesizeAudio = (opts: {
       0.3,
     );
     mixInto(clack, noiseBurst(r, 0.08, { tau: 0.015, lp: 4000 }), 0.6);
-    mix.add(GATE_TIME, clack, 0.55, 0);
+    mix.add(gateV, clack, 0.55, 0);
     // "GO" sinyali: yumusak cift ton
     const go = modal(
       [
@@ -224,7 +240,7 @@ export const synthesizeAudio = (opts: {
       ],
       0.8,
     );
-    mix.add(GATE_TIME, go, 0.22, 0);
+    mix.add(gateV, go, 0.22, 0);
   }
 
   // ---------------------------------------------------------- lider degisimleri
