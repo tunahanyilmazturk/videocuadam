@@ -1,0 +1,14 @@
+{
+  "video": { "targetDuration": 33 },
+  "marble-race": {
+    "marbleCount": 16,
+    "palette": "kanyon",
+    "world": "kanyon",
+    "presentation": { "style": "gala", "intro": 2.4, "focus": "" },
+    "track": {
+      "required": ["stairs", "jump", "hammers", "funnel", "pegDrop"],
+      "weights": { "stairs": 1.5, "jump": 1.4, "hammers": 1.2, "tunnel": 1, "platforms": 1, "bumpers": 0.8, "spiral": 0.8 }
+    },
+    "camera": { "distanceScale": 1.35 }
+  }
+}

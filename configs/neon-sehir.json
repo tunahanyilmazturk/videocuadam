@@ -1,0 +1,14 @@
+{
+  "video": { "targetDuration": 33 },
+  "marble-race": {
+    "marbleCount": 16,
+    "palette": "neon",
+    "world": "sehir",
+    "presentation": { "style": "gala", "intro": 2.4, "focus": "" },
+    "track": {
+      "required": ["bumpers", "stairs", "funnel", "spiral", "spinners"],
+      "weights": { "bumpers": 1.6, "stairs": 1.4, "spinners": 1.2, "hammers": 0.8, "pegDrop": 0.6, "platforms": 0.6, "tunnel": 0.8, "jump": 1 }
+    },
+    "camera": { "distanceScale": 1.35 }
+  }
+}

@@ -37,6 +37,8 @@ const PRESETS: Record<SegmentType, Preset> = {
   spiral: { along: 0, up: 5.5, side: 6.5, fov: 44, look: 0 },
   funnel: { along: 0, up: 8.5, side: 0, fov: 50, look: 0 },
   pegDrop: { along: -7.5, up: 0, side: 0, fov: 46, look: 0 },
+  bumpers: { along: 4.2, up: 4.8, side: 1.5, fov: 42, look: 0.5 },
+  stairs: { along: 2.4, up: 2.8, side: 5.4, fov: 42, look: 0.9 },
   finish: { along: 1.2, up: 2.2, side: 5.5, fov: 36, look: 0 },
 };
 

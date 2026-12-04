@@ -73,10 +73,21 @@ Notlar:
 
 **Ülkelerin Top Yarışı** formunda **Sunum stili** alanı vardır (varsayılan: Gala).
 
-- **Gala**: Türkçe yayın görünümü. 2,4 sn'lik giriş ("16 ÜLKE / TEK KAZANAN", bayrak ızgarası) ve 3-2-1 geri sayım ile başlar. Solda ilk 5 sıralaması ve ▲▼ hareketleri görünür. Türkiye ilk 5'te olmasa da altta sabit satırda takip edilir. Yarış sırasında kartlar çıkar: yeni lider, yarı yol (ilk üç), son düzlük, Türkiye yükseldi. Sonda şampiyon, podyum, Türkiye'nin sırası ve yorum çağrısı gelir. Palet "Otomatik" ise gece/altın **Gala** paleti kullanılır.
+- **Gala**: Türkçe yayın görünümü. 2,4 sn'lik giriş ("16 ÜLKE / TEK KAZANAN", bayrak ızgarası) ve 3-2-1 geri sayım ile başlar. Solda ilk 5 sıralaması ve ▲▼ hareketleri görünür. Yarış sırasında kartlar çıkar: yeni lider, yarı yol (ilk üç), son düzlük. Sonda şampiyon, podyum ve yorum çağrısı gelir. Takip edilen ülke seçildiyse onun satırı ve sırası da gösterilir. Palet "Otomatik" ise gece/altın **Gala** paleti kullanılır.
 - **Klasik**: önceki İngilizce görünüm.
 
-Kazanan yine tamamen fizik motorundan gelir; stil sonucu değiştirmez. Komut satırından: `npm run produce -- --seed gala-3 --config configs/gala-ulkeler.json --concurrency 4`.
+**Dünya** alanı yarışın geçtiği çevreyi ve engel karışımını seçer:
+
+| Dünya | Görünüm | Öne çıkan engeller |
+|---|---|---|
+| Neon Şehir | Gece, ışıklı binalar, neon zemin ızgarası | Tampon alanı (pinball), basamaklar, döner kollar |
+| Kızıl Kanyon | Gün batımı, katmanlı kaya kuleleri, kum | Basamaklar, büyük atlama, sarkaç çekiçler, plinko |
+| Stüdyo | Sade karanlık sahne | Klasik karışım |
+| Rastgele (varsayılan) | Seed'e göre yukarıdakilerden biri | — |
+
+**Takip edilen ülke** (gelişmiş ayar) varsayılan olarak **Yok**: hiçbir ülke ayrı satırda veya özel kartla öne çıkarılmaz, bayrak sırası da her yarışta karışır. Türkiye yine her yarışta yer alır. Bir ülke seçilirse o ülke sıralamada sabit satırda görünür.
+
+Kazanan yine tamamen fizik motorundan gelir; stil ve dünya sonucu değiştirmez. Komut satırından: `npm run produce -- --seed neon-2 --config configs/neon-sehir.json --concurrency 4` (diğer hazır ayarlar: `configs/kizil-kanyon.json`, `configs/gala-ulkeler.json`).
 
 ## 2c. Hayatta Kalma Arenası (Last Ball Standing)
 

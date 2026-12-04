@@ -9,6 +9,7 @@ import { getState, save, type VideoStatus } from "./store";
 import { coversDir, outDir, runsDir } from "./paths";
 import { QUALITY_LABELS, SIMS } from "./sims";
 import { COUNTRIES } from "../../src/sims/marble-race/countries";
+import { WORLD_NAMES } from "../../src/sims/marble-race/config";
 
 type Manifest = {
   durationInFrames: number;
@@ -32,7 +33,7 @@ const coverFor = (file: string) => {
   return existsSync(p) ? `/covers/${encodeURIComponent(file.replace(/\.mp4$/, ".jpg"))}` : null;
 };
 
-type RunLite = { countries?: { iso2: string; name: string; tr?: string }[]; winner?: number; style?: string };
+type RunLite = { countries?: { iso2: string; name: string; tr?: string }[]; winner?: number; style?: string; world?: string };
 const runCache = new Map<string, { mtime: number; run: RunLite | null }>();
 const readRunLite = (runId: string): RunLite | null => {
   const p = join(runsDir, runId, "run.json");
@@ -43,7 +44,7 @@ const readRunLite = (runId: string): RunLite | null => {
   let run: RunLite | null = null;
   try {
     const j = JSON.parse(readFileSync(p, "utf8"));
-    run = { countries: j.countries, winner: j.winner, style: j.style };
+    run = { countries: j.countries, winner: j.winner, style: j.style, world: j.world };
   } catch {
     run = null;
   }
@@ -69,7 +70,8 @@ export const describeVideo = (simId: string, runId: string) => {
     winner = w ? (w.tr ?? trCountry(w.name)) : s.winner ? trCountry(String(s.winner)) : null;
     flag = w?.iso2 ?? null;
     title = `${n ? n + " Ülke Yarışı" : "Ülke Yarışı"}${winner ? " · " + winner + " kazandı" : ""}`;
-    tags.push(run?.style === "gala" ? "Gala" : "Klasik");
+    const wn = run?.world && run.world in WORLD_NAMES ? WORLD_NAMES[run.world as keyof typeof WORLD_NAMES] : null;
+    tags.push(wn && run?.world !== "studyo" ? wn : run?.style === "gala" ? "Gala" : "Klasik");
     const lc = Number(s.leadChanges ?? 0);
     if (lc) tags.push(`${lc} lider değişimi`);
     const pod = s.podium as { time: number }[] | undefined;

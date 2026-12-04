@@ -494,6 +494,92 @@ export const buildJump = (b: TrackBuilder, c: Cursor, ctx: SegCtx): Cursor => {
   return tail.end;
 };
 
+// ---------------------------------------------------------------- BUMPERS (pinball tamponlari)
+/**
+ * Egimli kanalda yuksek esneklikli mantar tamponlar. Siralar sasirtmali dizilir;
+ * tamponlar arasi ve duvarla aradaki bosluk her zaman bir bilye capindan genistir
+ * (sikisma olmaz), ama bilyeler tamponlara carpip zipladigi icin siralama karisir.
+ */
+export const buildBumpers = (b: TrackBuilder, c: Cursor, ctx: SegCtx): Cursor => {
+  const { rng } = ctx;
+  const rows = rng.int(4, 6);
+  const rowStep = 1.45;
+  const len = rows * rowStep + 2.2;
+  const slope = rng.range(7.5, 9.5);
+  const { frames, end } = straightFrames(c, len, slope);
+  b.channel(frames, { color: ctx.color, neonEdges: true, wallHeight: b.H + 0.15 });
+  const gapMin = 2 * b.r + 0.06;
+  const hw = b.W / 2;
+  for (let i = 0; i < rows; i++) {
+    const s = 1.4 + i * rowStep + rng.range(-0.12, 0.12);
+    const f = frameAlong(c, s, slope);
+    const q = quatFromBasis(f.t, f.u, f.l);
+    // A sirasi: iki kucuk tampon; B sirasi: ortada tek buyuk tampon
+    const items: { z: number; r: number }[] = [];
+    if (i % 2 === 0) {
+      const r = 0.22;
+      const z = Math.min(hw - r - gapMin, (gapMin + 2 * r) / 2 + 0.02);
+      items.push({ z: -z, r }, { z, r });
+    } else {
+      const r = 0.3;
+      const drift = rng.range(-0.18, 0.18);
+      items.push({ z: Math.max(-(hw - r - gapMin), Math.min(hw - r - gapMin, drift)), r });
+    }
+    for (const it of items) {
+      const p = f.p.clone().addScaledVector(f.l, it.z);
+      const shape = { type: "cylinder" as const, radius: it.r, height: 0.5 };
+      const center = p.clone().addScaledVector(f.u, 0.25);
+      b.addCollider(b.body, { shape, center, q, surface: "rubber", restitution: 0.92, friction: 0.05 });
+      b.addVisual(b.body, { kind: "shape", shape, offset: v3(center), rotation: q4(q), material: "accent", castShadow: true });
+      // mantar kapak + neon halka
+      b.addVisual(b.body, {
+        kind: "shape",
+        shape: { type: "cylinder", radius: it.r + 0.05, height: 0.09 },
+        offset: v3(p.clone().addScaledVector(f.u, 0.52)),
+        rotation: q4(q),
+        material: "metal",
+        castShadow: true,
+      });
+      const ring: V3[] = [];
+      for (let k = 0; k <= 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        ring.push(v3(p.clone().addScaledVector(f.t, Math.cos(a) * (it.r + 0.015)).addScaledVector(f.l, Math.sin(a) * (it.r + 0.015)).addScaledVector(f.u, 0.3)));
+      }
+      b.addVisual(b.body, { kind: "tube", points: ring, radius: 0.03, material: "neon" });
+    }
+  }
+  return end;
+};
+
+// ---------------------------------------------------------------- STAIRS (basamakli dusus)
+/** Her basamagin sonunda bilyeler bir alt basamaga duser; hizli olan ileri firlar. */
+export const buildStairs = (b: TrackBuilder, c0: Cursor, ctx: SegCtx): Cursor => {
+  const { rng } = ctx;
+  const steps = rng.int(4, 6);
+  const stepLen = rng.range(1.7, 2.2) * Math.min(1.2, Math.max(0.85, ctx.scale));
+  let c = c0;
+  for (let i = 0; i < steps; i++) {
+    const drop = i === 0 ? 0 : rng.range(0.5, 0.62);
+    const start: Cursor = { p: c.p.clone().add(new Vector3(0, -drop, 0)), yaw: c.yaw };
+    const { frames, end } = straightFrames(start, stepLen, 4.5);
+    // arka kapak: ust basamagin altinda kalacak kadar alcak (bilyeyi geri kacirmaz)
+    b.channel(frames, { color: i % 2 ? ctx.color : ctx.accent, startCap: i === 0 ? false : 0.24, neonEdges: i % 2 === 0, wallHeight: b.H + 0.25 });
+    // basamak kenari: neon cizgi
+    const lip = frames[frames.length - 1];
+    b.addVisual(b.body, {
+      kind: "shape",
+      shape: { type: "box", size: [0.06, 0.03, b.W] },
+      offset: v3(lip.p.clone().addScaledVector(lip.t, -0.04).addScaledVector(lip.u, 0.02)),
+      rotation: q4(quatFromBasis(lip.t, lip.u, lip.l)),
+      material: "neon",
+    });
+    c = end;
+  }
+  const tail = straightFrames(c, 1.2, 6);
+  b.channel(tail.frames, { color: ctx.color, wallHeight: b.H + 0.2 });
+  return tail.end;
+};
+
 // ---------------------------------------------------------------- FINISH
 export const buildFinish = (b: TrackBuilder, c: Cursor, ctx: SegCtx): Cursor => {
   const lineS = 3.2;
@@ -530,4 +616,6 @@ export const SEGMENT_BUILDERS: Partial<Record<SegmentType, (b: TrackBuilder, c: 
   tunnel: buildTunnel,
   pegDrop: buildPegDrop,
   jump: buildJump,
+  bumpers: buildBumpers,
+  stairs: buildStairs,
 };

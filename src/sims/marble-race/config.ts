@@ -13,10 +13,12 @@ export const SEGMENT_TYPES = [
   "tunnel",
   "pegDrop",
   "jump",
+  "bumpers",
+  "stairs",
 ] as const;
 export type SegmentType = (typeof SEGMENT_TYPES)[number] | "start" | "finish";
 
-export type PaletteName = "candy" | "midnight" | "sunset" | "arctic" | "gala";
+export type PaletteName = "candy" | "midnight" | "sunset" | "arctic" | "gala" | "neon" | "kanyon";
 
 export type Palette = {
   name: PaletteName;
@@ -113,7 +115,44 @@ export const PALETTES: Record<PaletteName, Palette> = {
     keyLight: "#fff3e0",
     rimLight: "#8fa6c6",
   },
+  /** gece sehri: koyu lacivert parkur, camgobegi ve pembe neon */
+  neon: {
+    name: "neon",
+    skyTop: "#04010c",
+    skyBottom: "#1b0b3d",
+    fog: "#160a33",
+    ground: "#07060f",
+    track: ["#232850", "#341c5e", "#14385a", "#45184f", "#1a3d57"],
+    trackInner: "#2e3566",
+    metal: "#a9b1d6",
+    accent: "#3ee8ff",
+    neon: "#ff3df2",
+    glass: "#9fe9ff",
+    keyLight: "#d7ddff",
+    rimLight: "#ff4fd8",
+  },
+  /** gun batiminda col kanyonu: kum, pas ve turkuaz */
+  kanyon: {
+    name: "kanyon",
+    skyTop: "#3b1d3f",
+    skyBottom: "#f29a5b",
+    fog: "#d98a5e",
+    ground: "#a8613a",
+    track: ["#f4e3c8", "#2f6f73", "#e0a458", "#8c4a2f", "#f7efe2"],
+    trackInner: "#fbf3e6",
+    metal: "#d8cfc4",
+    accent: "#ffcf5c",
+    neon: "#ffe08a",
+    glass: "#ffe6d0",
+    keyLight: "#ffe0b8",
+    rimLight: "#7fb7c9",
+  },
 };
+
+/** parkurun gectigi dunya: studyo (bos sahne), gece sehri veya col kanyonu */
+export const WORLDS = ["studyo", "sehir", "kanyon"] as const;
+export type World = (typeof WORLDS)[number];
+export const WORLD_NAMES: Record<World, string> = { studyo: "Stüdyo", sehir: "Neon Şehir", kanyon: "Kızıl Kanyon" };
 
 export type RaceStyle = "klasik" | "gala";
 
@@ -153,12 +192,14 @@ export type MarbleRaceConfig = {
     maxSimTime: number;
   };
   palette: PaletteName | "auto";
+  /** cevre: binalar / kayalar gibi dekor ve zemin (fizik etkilenmez) */
+  world: World;
   /** gorsel anlatim: klasik (Ingilizce HUD) veya gala (Turkce yayin HUD'u + giris kancasi) */
   presentation: {
     style: RaceStyle;
     /** yaris baslamadan once tanitim + geri sayim (sn); 0 = yok */
     intro: number;
-    /** sabit satirda takip edilen ulke (iso2); bos = mustInclude'daki ilk ulke */
+    /** sabit satirda takip edilen ulke (iso2); bos = hicbiri (tum ulkeler esit gosterilir) */
     focus: string;
   };
   camera: {
@@ -200,6 +241,8 @@ export const DEFAULT_CONFIG: MarbleRaceConfig = {
       tunnel: 1,
       pegDrop: 1.2,
       jump: 1,
+      bumpers: 0,
+      stairs: 0,
     },
     required: ["funnel", "spiral", "hammers", "platforms", "tunnel", "pegDrop"],
     lengthScale: 1,
@@ -219,6 +262,7 @@ export const DEFAULT_CONFIG: MarbleRaceConfig = {
     maxSimTime: 75,
   },
   palette: "auto",
+  world: "studyo",
   presentation: { style: "klasik", intro: 0, focus: "" },
   camera: {
     fov: 42,

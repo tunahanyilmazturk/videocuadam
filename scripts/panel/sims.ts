@@ -99,7 +99,29 @@ export const SIMS: SimDef[] = [
         def: "gala",
         hint: "Gala: 3-2-1 girişi, Türkiye sabit satırda, yarış içi olay kartları.",
       },
-      { key: "palette", label: "Renk paleti", type: "select", options: paletteOptions, def: "auto", hint: "Gala stiliyle en iyi 'Gala' paleti uyar." },
+      {
+        key: "world",
+        label: "Dünya (çevre ve engeller)",
+        type: "select",
+        options: [
+          { value: "rastgele", label: "Rastgele (her videoda farklı)" },
+          { value: "sehir", label: "Neon Şehir (gece, binalar, tamponlar)" },
+          { value: "kanyon", label: "Kızıl Kanyon (gün batımı, kayalar, basamaklar)" },
+          { value: "studyo", label: "Stüdyo (sade sahne)" },
+        ],
+        def: "rastgele",
+        hint: "Her dünyanın kendi renkleri, dekoru ve engel karışımı vardır. Rastgele seçim seed'e bağlıdır.",
+      },
+      {
+        key: "focus",
+        label: "Takip edilen ülke",
+        type: "select",
+        options: [{ value: "", label: "Yok (tüm ülkeler eşit)" }, ...COUNTRIES.map((c) => ({ value: c.iso2, label: c.tr }))],
+        def: "",
+        hint: "Seçilirse bu ülke sıralamada ayrı satırda gösterilir ve hakkında kartlar çıkar. Türkiye her yarışta yer alır.",
+        advanced: true,
+      },
+      { key: "palette", label: "Renk paleti", type: "select", options: paletteOptions, def: "auto", hint: "Otomatik: dünyanın kendi paleti kullanılır." },
       { key: "lengthScale", label: "Parkur uzunluğu çarpanı", type: "number", min: 0.6, max: 1.5, step: 0.05, def: 1, advanced: true, hint: "Büyük değer daha uzun parkur demektir." },
       { key: "gravity", label: "Yer çekimi", type: "number", min: 9.81, max: 30, step: 0.5, def: DEFAULT_CONFIG.physics.gravity, advanced: true, hint: "Gerçek değer 9.81; daha yüksek değer bilyeleri hızlandırır." },
       { key: "cameraDistance", label: "Kamera uzaklığı", type: "number", min: 0.8, max: 2.2, step: 0.05, def: DEFAULT_CONFIG.camera.distanceScale, advanced: true },
@@ -293,14 +315,18 @@ export const buildConfig = (simId: string, s: Record<string, unknown>) => {
     };
   }
   if (simId !== "marble-race") throw new Error("desteklenmeyen tur");
+  const gala = String(s.style ?? "klasik") === "gala";
+  const world = resolveWorld(String(s.world ?? "studyo"), String(s.seed ?? ""));
+  const preset = WORLD_PRESETS[world];
+  const palette = String(s.palette) !== "auto" ? String(s.palette) : world !== "studyo" ? preset.palette : gala ? "gala" : "auto";
   return {
     video: { targetDuration: Number(s.duration) },
     "marble-race": {
       marbleCount: Number(s.marbleCount),
-      palette: String(s.style ?? "klasik") === "gala" && String(s.palette) === "auto" ? "gala" : String(s.palette),
-      presentation:
-        String(s.style ?? "klasik") === "gala" ? { style: "gala", intro: 2.4, focus: "tr" } : { style: "klasik", intro: 0, focus: "" },
-      track: { lengthScale: Number(s.lengthScale ?? 1) },
+      palette,
+      world,
+      presentation: gala ? { style: "gala", intro: 2.4, focus: String(s.focus ?? "") } : { style: "klasik", intro: 0, focus: String(s.focus ?? "") },
+      track: { lengthScale: Number(s.lengthScale ?? 1), ...(preset.track ?? {}) },
       physics: { gravity: Number(s.gravity ?? DEFAULT_CONFIG.physics.gravity) },
       camera: { distanceScale: Number(s.cameraDistance ?? DEFAULT_CONFIG.camera.distanceScale), shake: !!(s.shake ?? true) },
       audio: { music: Number(s.musicVolume ?? DEFAULT_CONFIG.audio.music), master: Number(s.sfxVolume ?? DEFAULT_CONFIG.audio.master) },
@@ -308,7 +334,33 @@ export const buildConfig = (simId: string, s: Record<string, unknown>) => {
   };
 };
 
-export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+/** Dunya hazir ayarlari: palet ve engel karisimi (fizik kurallari her dunyada aynidir). */
+const WORLD_PRESETS: Record<"studyo" | "sehir" | "kanyon", { palette: string; track?: { required: string[]; weights: Record<string, number> } }> = {
+  studyo: { palette: "gala" },
+  sehir: {
+    palette: "neon",
+    track: {
+      required: ["bumpers", "stairs", "funnel", "spiral", "spinners"],
+      weights: { bumpers: 1.6, stairs: 1.4, spinners: 1.2, hammers: 0.8, pegDrop: 0.6, platforms: 0.6, tunnel: 0.8, jump: 1 },
+    },
+  },
+  kanyon: {
+    palette: "kanyon",
+    track: {
+      required: ["stairs", "jump", "hammers", "funnel", "pegDrop"],
+      weights: { stairs: 1.5, jump: 1.4, hammers: 1.2, tunnel: 1, platforms: 1, bumpers: 0.8, spiral: 0.8 },
+    },
+  },
+};
+
+const resolveWorld = (w: string, seed: string): "studyo" | "sehir" | "kanyon" => {
+  if (w === "sehir" || w === "kanyon" || w === "studyo") return w;
+  // rastgele: seed'e bagli, ayni seed ayni dunyayi verir
+  const h = [...seed].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return (["sehir", "kanyon", "studyo"] as const)[h % 3];
+};
+
+export const slugify =(s: string) => s.toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
 
 export const QUALITY_LABELS: Record<string, string> = { taslak: "Taslak (hızlı)", standart: "Standart", yuksek: "Yüksek kalite" };
 

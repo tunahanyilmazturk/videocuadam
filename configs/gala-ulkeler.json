@@ -3,7 +3,7 @@
   "marble-race": {
     "marbleCount": 16,
     "palette": "gala",
-    "presentation": { "style": "gala", "intro": 2.4, "focus": "tr" },
+    "presentation": { "style": "gala", "intro": 2.4, "focus": "" },
     "camera": { "distanceScale": 1.3 }
   }
 }

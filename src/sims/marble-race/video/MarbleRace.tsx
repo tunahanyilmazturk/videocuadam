@@ -11,6 +11,7 @@ import { simTimeAt } from "../../../core/timeline";
 import { rankAt } from "../run";
 import { Celebration3D } from "./Celebration3D";
 import { GalaCelebrationHud, GalaRaceHud } from "./GalaHud";
+import { Scenery } from "./Scenery";
 import { CelebrationHud, RaceHud } from "./Hud";
 import { loadFlagTextures, loadRun, useAsset, waitForFonts } from "./loaders";
 import { MaterialLibrary } from "./materials";
@@ -87,7 +88,8 @@ const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>
           />
         ) : (
           <>
-            <Atmosphere palette={run.palette} />
+            <Atmosphere palette={run.palette} fogNear={run.world && run.world !== "studyo" ? 26 : 22} fogFar={run.world === "sehir" ? 120 : run.world === "kanyon" ? 140 : 85} />
+            <Scenery run={run} />
             <Lights palette={run.palette} focus={focus} />
             <Track run={run} t={t} lib={lib} />
             <Marbles run={run} sample={sample} materials={marbleMats} leader={order[0]} frame={frame} />

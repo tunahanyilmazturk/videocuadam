@@ -13,6 +13,7 @@
 import React, { useMemo } from "react";
 import { Img, interpolate, spring, staticFile } from "remotion";
 import { simTimeAt, type TimelinePart, videoTimesOf } from "../../../core/timeline";
+import { WORLD_NAMES } from "../config";
 import type { Country } from "../countries";
 import { type MarbleSampler, rankAt, type RunData } from "../run";
 import { DISPLAY, FONT } from "./Hud";
@@ -208,6 +209,9 @@ const IntroOverlay: React.FC<{ run: RunData; k: number; len: number; gold: strin
     <div style={{ position: "absolute", inset: 0, fontFamily: FONT, color: IVORY }}>
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,4,7,0.86) 0%, rgba(3,4,7,0.55) 42%, rgba(3,4,7,0.72) 100%)" }} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 230, textAlign: "center", opacity: a, transform: `translateY(${(1 - a) * -30}px)` }}>
+        {run.world && run.world !== "studyo" ? (
+          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 10, color: gold, marginBottom: 14 }}>{WORLD_NAMES[run.world].toLocaleUpperCase("tr")} KUPASI</div>
+        ) : null}
         <div style={{ fontFamily: DISPLAY, fontSize: 150, lineHeight: 0.92, letterSpacing: 6 }}>{N} ÜLKE</div>
         <div
           style={{

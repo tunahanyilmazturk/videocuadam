@@ -26,6 +26,8 @@ const SECTION_NAMES: Record<SegmentType, string> = {
   tunnel: "Glass Tunnel",
   pegDrop: "Plinko Drop",
   jump: "The Big Jump",
+  bumpers: "Bumper Field",
+  stairs: "The Staircase",
   finish: "Final Stretch",
 };
 
