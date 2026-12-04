@@ -247,12 +247,12 @@ export const Dust: React.FC<{ run: RunData; frame: number; color: string }> = ({
 };
 
 // ------------------------------------------------------------------ kamera
-export const CameraRig: React.FC<{ camera: Float32Array; frame: number }> = ({ camera, frame }) => {
+export const CameraRig: React.FC<{ camera: Float32Array; frame: number; fovOffset?: number }> = ({ camera, frame, fovOffset = 0 }) => {
   const cam = useThree((s) => s.camera) as PerspectiveCamera;
   const o = Math.min(frame, camera.length / CAM_STRIDE - 1) * CAM_STRIDE;
   useLayoutEffect(() => {
     cam.position.set(camera[o], camera[o + 1], camera[o + 2]);
-    cam.fov = camera[o + 6];
+    cam.fov = Math.max(12, camera[o + 6] + fovOffset);
     cam.near = 0.05;
     cam.far = 900;
     cam.up.set(0, 1, 0);

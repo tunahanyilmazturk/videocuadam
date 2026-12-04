@@ -4,7 +4,9 @@
  * Izleyiciyi sonuna kadar tutmak icin anlatim kancalari:
  *  - giris: "N ULKE · TEK KAZANAN / Ulkeni sec" + bayrak izgarasi, ardindan 3-2-1
  *  - takip edilen ulke (varsayilan Turkiye) ilk 5'te olmasa da sabit satirda gorunur
- *  - yaris ici kartlar: yeni lider, yari yol (ilk 3), son duzluk, takip edilen ulke yukseldi
+ *  - yaris ici kartlar: yeni lider, kafa kafaya, atak (hizli yukselis), yari yol (ilk 3),
+ *    son duzluk, takip edilen ulke yukseldi; lider degisiminde altin kenar vurgusu
+ *  - final (%80): ritim susar, kalp atisi + kirmizi nabiz vinyeti, "FINISE N m" sayaci
  *  - foto finis, kazanan, sampiyon ekrani + takip edilen ulkenin sonucu + yorum cagrisi
  *
  * Tum olaylar bake verisinden turetilir (kazanan ve siralama fizik motorundan gelir).
@@ -14,6 +16,7 @@ import React, { useMemo } from "react";
 import { Img, interpolate, spring, staticFile } from "remotion";
 import { simTimeAt, type TimelinePart, videoTimesOf } from "../../../core/timeline";
 import { WORLD_NAMES } from "../config";
+import { beatPulse, dramaTimes, FINAL_FRAC, leadPunch } from "../drama";
 import type { Country } from "../countries";
 import { type MarbleSampler, rankAt, type RunData } from "../run";
 import { DISPLAY, FONT } from "./Hud";
@@ -54,9 +57,11 @@ type GalaEvent =
   | { kind: "yari"; t: number; top: number[] }
   | { kind: "son"; t: number }
   | { kind: "yukseldi"; t: number; m: number; gain: number; rank: number }
-  | { kind: "bitirdi"; t: number; m: number; rank: number };
+  | { kind: "bitirdi"; t: number; m: number; rank: number }
+  | { kind: "duello"; t: number; a: number; b: number }
+  | { kind: "roket"; t: number; m: number; gain: number; rank: number };
 
-const buildEvents = (run: RunData, sampler: MarbleSampler): GalaEvent[] => {
+export const buildEvents = (run: RunData, sampler: MarbleSampler): GalaEvent[] => {
   const ev: GalaEvent[] = [];
   const startS = run.track.segments[1]?.sStart ?? 0;
   const span = run.track.finishS - startS;
@@ -74,10 +79,52 @@ const buildEvents = (run: RunData, sampler: MarbleSampler): GalaEvent[] => {
   let fin = false;
   const rankHist: { t: number; r: number }[] = [];
   let lastGain = -9;
+  // tum yarisanlar icin ayni kurallar: kafa kafaya ve hizli yukselis
+  const orderHist: number[][] = [];
+  let duelSince = -1;
+  let duelPair = "";
+  let lastDuel = -9;
+  let duels = 0;
+  let lastRocket = -9;
+  let rockets = 0;
   for (let t = 0.5; t < winT; t += 0.1) {
     const s = sampler.at(t).s;
     const order = rankAt(s, run.finishTimes, t);
     const lead = clamp01((s[order[0]] - startS) / span);
+    orderHist.push(order);
+    if (t > 2.5 && lead < FINAL_FRAC) {
+      const gap = s[order[0]] - s[order[1]];
+      const pair = [order[0], order[1]].sort((x, y) => x - y).join("-");
+      if (gap < 0.3) {
+        if (duelSince < 0 || pair !== duelPair) {
+          duelSince = t;
+          duelPair = pair;
+        } else if (t - duelSince >= 1.0 && t - lastDuel > 5 && duels < 2) {
+          ev.push({ kind: "duello", t, a: order[0], b: order[1] });
+          lastDuel = t;
+          duels++;
+          duelSince = 1e9;
+        }
+      } else duelSince = -1;
+    }
+    if (t > 5 && orderHist.length > 25 && t - lastRocket > 4 && rockets < 2 && lead < 0.9) {
+      const past = orderHist[orderHist.length - 26];
+      let best = -1;
+      let bestGain = 0;
+      for (let r = 1; r < 6; r++) {
+        const m = order[r];
+        const g = past.indexOf(m) - r;
+        if (g > bestGain) {
+          bestGain = g;
+          best = m;
+        }
+      }
+      if (best >= 0 && bestGain >= 4) {
+        ev.push({ kind: "roket", t, m: best, gain: bestGain, rank: order.indexOf(best) + 1 });
+        lastRocket = t;
+        rockets++;
+      }
+    }
     if (!half && lead >= 0.5) {
       half = true;
       ev.push({ kind: "yari", t, top: order.slice(0, 3) });
@@ -124,6 +171,11 @@ export const GalaRaceHud: React.FC<{
   const events = useMemo(() => buildEvents(run, sampler).map((e) => ({ e, v: vOf(run, e.t) })), [run, sampler]);
   const intro = run.timeline.parts.find((p) => p.phase === "intro");
   const raceV0 = intro ? intro.videoEnd : 0;
+  // hook'lar erken donusten once kalmali
+  const drama = useMemo(
+    () => dramaTimes({ timeline: run.timeline, sampler, track: run.track, finishTimes: run.finishTimes, leadChanges: run.leadChanges }),
+    [run, sampler],
+  );
 
   if (part.phase === "intro") return <IntroOverlay run={run} k={vt - part.videoStart} len={part.videoEnd - part.videoStart} gold={GOLD} />;
 
@@ -148,12 +200,42 @@ export const GalaRaceHud: React.FC<{
   const slowK = slow
     ? interpolate(vt, [slow.videoStart - 0.2, slow.videoStart + 0.2, slow.videoEnd - 0.2, slow.videoEnd + 0.3], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
     : 0;
+  // gerilim: lider vurgusu, final kalp atisi ve finise kalan mesafe
+  const inFinal = drama.finalV != null && vt >= drama.finalV && vt < drama.slowV;
+  const punch = slowK === 0 ? leadPunch(drama.leadVs, vt) : 0;
+  const pulse = inFinal ? beatPulse(drama.beats, vt) : 0;
+  const finalK = drama.finalV != null ? clamp01((vt - drama.finalV) / 0.3) * (1 - clamp01((vt - drama.slowV + 0.1) / 0.3)) : 0;
+  const toGo = Math.max(0, run.track.finishS - s[order[0]]);
+
   const goK = fade(vt - raceV0, 0.08, 0.32, 0.25);
   const goScale = interpolate(vt - raceV0, [0, 0.18, 0.65], [1.7, 1, 0.94], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   return (
     <div style={{ position: "absolute", inset: 0, fontFamily: FONT, color: IVORY }}>
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.5) 100%)" }} />
+      {finalK > 0 ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            opacity: finalK * (0.35 + 0.65 * pulse),
+            background: "radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 46%, rgba(150,14,20,0.55) 88%, rgba(110,0,8,0.8) 100%)",
+          }}
+        />
+      ) : null}
+      {punch > 0.01 ? <div style={{ position: "absolute", inset: 0, opacity: punch * 0.8, boxShadow: `inset 0 0 120px 18px ${GOLD}`, pointerEvents: "none" }} /> : null}
+
+      {finalK > 0 ? (
+        <div style={{ position: "absolute", right: 30, top: 330, textAlign: "right", opacity: finalK, transform: `scale(${1 + 0.05 * pulse})`, transformOrigin: "100% 0" }}>
+          <div style={{ display: "inline-block", padding: "12px 22px 10px", borderRadius: 18, background: INK, border: `2px solid ${DOWN}`, boxShadow: `0 0 ${20 + 30 * pulse}px rgba(255,70,60,${0.25 + 0.4 * pulse})` }}>
+            <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: 6, color: DOWN }}>FİNİŞE</div>
+            <div style={{ fontFamily: DISPLAY, fontSize: 84, lineHeight: 0.95, fontVariantNumeric: "tabular-nums" }}>
+              {Math.ceil(toGo)}
+              <span style={{ fontSize: 44, marginLeft: 6, color: MUTED }}>m</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <TopBar run={run} clock={clock} done={t >= winT} gold={GOLD} />
       <Progress run={run} s={s} order={order} finished={finished} gold={GOLD} />
@@ -468,6 +550,39 @@ const EventCard: React.FC<{ run: RunData; ev: GalaEvent; age: number; gold: stri
         {label("SON DÜZLÜK")}
         {big("KİM KAZANACAK?")}
       </div>,
+    );
+  }
+  if (ev.kind === "duello") {
+    const A = run.countries[ev.a];
+    const B = run.countries[ev.b];
+    return shell(
+      <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <div style={{ textAlign: "center" }}>
+          <FlagImg c={A} w={84} r={9} />
+          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 5 }}>{A.code}</div>
+        </div>
+        <div style={{ textAlign: "center", padding: "0 4px" }}>
+          {label("LİDERLİK İÇİN")}
+          {big("KAFA KAFAYA")}
+        </div>
+        <div style={{ textAlign: "center" }}>
+          <FlagImg c={B} w={84} r={9} />
+          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 5 }}>{B.code}</div>
+        </div>
+      </div>,
+    );
+  }
+  if (ev.kind === "roket") {
+    const c = run.countries[ev.m];
+    return shell(
+      <>
+        <FlagImg c={c} w={92} r={10} />
+        <div>
+          {label(`▲ ${ev.gain} SIRA BİRDEN`, UP)}
+          {big(`${c.tr.toLocaleUpperCase("tr")} ATAĞA KALKTI`)}
+        </div>
+      </>,
+      UP,
     );
   }
   if (ev.kind === "yukseldi") {

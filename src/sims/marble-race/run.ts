@@ -104,7 +104,20 @@ export const rankAt = (s: ArrayLike<number>, finishTimes: (number | null)[], t: 
   });
 };
 
-export const segmentAt = (track: TrackSpec, s: number) => {
+/** liderin parkurun `frac` oranini gectigi ilk sim zamani (yoksa null) */
+export const leaderReachT = (sampler: MarbleSampler, track: TrackSpec, finishTimes: (number | null)[], winT: number, frac: number): number | null => {
+  const startS = track.segments[1]?.sStart ?? 0;
+  const span = track.finishS - startS;
+  for (let t = 0.5; t < winT; t += 0.05) {
+    const s = sampler.at(t).s;
+    let best = -Infinity;
+    for (let m = 0; m < s.length; m++) best = Math.max(best, s[m]);
+    if ((best - startS) / span >= frac) return t;
+  }
+  return null;
+};
+
+export const segmentAt =(track: TrackSpec, s: number) => {
   for (let i = track.segments.length - 1; i >= 0; i--) if (s >= track.segments[i].sStart) return track.segments[i];
   return track.segments[0];
 };

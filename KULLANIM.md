@@ -74,6 +74,7 @@ Notlar:
 **Ülkelerin Top Yarışı** formunda **Sunum stili** alanı vardır (varsayılan: Gala).
 
 - **Gala**: Türkçe yayın görünümü. 2,4 sn'lik giriş ("16 ÜLKE / TEK KAZANAN", bayrak ızgarası) ve 3-2-1 geri sayım ile başlar. Solda ilk 5 sıralaması ve ▲▼ hareketleri görünür. Yarış sırasında kartlar çıkar: yeni lider, yarı yol (ilk üç), son düzlük. Sonda şampiyon, podyum ve yorum çağrısı gelir. Takip edilen ülke seçildiyse onun satırı ve sırası da gösterilir. Palet "Otomatik" ise gece/altın **Gala** paleti kullanılır.
+  - **Heyecan katmanı** (yalnız Gala): yarış boyunca hızlanan ritim (118→142 BPM). Lider değişince altın kenar parlaması, kısa kamera yakınlaşması ve "vuş" sesi gelir. İki ülke liderlik için 1 sn'den uzun süre başa baş giderse "KAFA KAFAYA" kartı, bir ülke 2,5 sn içinde 4+ sıra yükselirse "ATAĞA KALKTI" kartı çıkar. Lider parkurun %80'ini geçince ritim susar, kalp atışı başlar. Ekran kenarı kırmızı nabızla atar, sağ üstte "FİNİŞE N m" sayacı belirir ve kamera yavaşça yaklaşır. Hepsi fizik verisinden çıkar ve her ülkeye aynı kurallarla uygulanır.
 - **Klasik**: önceki İngilizce görünüm.
 
 **Dünya** alanı yarışın geçtiği çevreyi ve engel karışımını seçer:

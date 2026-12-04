@@ -11,6 +11,9 @@ import type { MarbleRaceConfig } from "./config";
 import { CAM_STRIDE, type MarbleSampler } from "./run";
 import type { TrackSpec } from "./track/types";
 import { GATE_TIME } from "./track/generator";
+import { dramaTimes } from "./drama";
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 type V = [number, number, number];
 
@@ -353,6 +356,74 @@ export const synthesizeAudio = (opts: {
       const w = noiseBurst(r, dur, { tau: 100, lp: 6000, hp: 800 });
       for (let i = 0; i < w.length; i++) w[i] *= (i / w.length) ** 2;
       mix.add(slow.videoStart - dur, w, 0.12 * A.music, 0);
+    }
+  }
+
+  // ---------------------------------------------------------- gala: ritim + final kalp atisi
+  if (cfg.presentation.style === "gala" && A.music > 0) {
+    const d = dramaTimes({ timeline, sampler, track: opts.track, finishTimes: opts.finishTimes, leadChanges: opts.leadChanges });
+    const vol = A.music / 0.5;
+    const gateV = videoTimesOf(timeline, GATE_TIME)[0]?.videoT ?? d.raceV;
+    const end = (d.finalV ?? d.slowV) - 0.05;
+    const kick = () => {
+      const n = Math.round(SR * 0.34);
+      const b = new Float32Array(n);
+      let ph = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / SR;
+        ph += (2 * Math.PI * (44 + 95 * Math.exp(-t * 32))) / SR;
+        b[i] = Math.sin(ph) * Math.exp(-t * 8.5) * Math.min(1, i / 40);
+      }
+      return b;
+    };
+    const K = kick();
+    const roots = [57, 53, 48, 55];
+    const br = rng.fork("beat");
+    let v = gateV;
+    let step = 0;
+    while (v < end) {
+      const k = clamp01((v - gateV) / Math.max(1, end - gateV));
+      const bpm = 118 + 24 * k;
+      const g = (0.55 + 0.45 * k) * vol;
+      const onBeat = step % 2 === 0;
+      const beatNo = Math.floor(step / 2) % 4;
+      if (onBeat) mix.add(v, K, 0.34 * g, 0);
+      if (onBeat && (beatNo === 1 || beatNo === 3) && k > 0.2) {
+        const sn = noiseBurst(br, 0.16, { tau: 0.045, hp: 1300, lp: 7000 });
+        mixInto(sn, modal([{ f: 190, a: 1, tau: 0.05 }], 0.16), 0.5);
+        mix.add(v, sn, 0.13 * g, 0.05);
+      }
+      mix.add(v, noiseBurst(br, 0.05, { tau: onBeat ? 0.008 : 0.016, hp: 7500 }), (onBeat ? 0.03 : 0.055) * g, 0.25);
+      if (k > 0.08) {
+        const root = midi(roots[Math.floor(v / 4) % roots.length] - 24);
+        const bass = modal(
+          [
+            { f: root, a: 1, tau: 0.14 },
+            { f: root * 2, a: 0.45, tau: 0.09 },
+            { f: root * 3, a: 0.2, tau: 0.05 },
+          ],
+          0.25,
+          0.004,
+        );
+        mix.add(v, bass, 0.16 * g, 0);
+      }
+      v += 60 / bpm / 2;
+      step++;
+    }
+    // ritim susar: finale geciste derin vurus
+    if (d.finalV != null) {
+      mix.add(d.finalV, modal([{ f: 41, a: 1, tau: 0.7 }, { f: 62, a: 0.5, tau: 0.35 }], 1.8, 0.004), 0.3 * vol, 0);
+      for (const b of d.beats) {
+        const lub = modal([{ f: 52, a: 1, tau: 0.07 }, { f: 78, a: 0.5, tau: 0.04 }], 0.3, 0.003);
+        mix.add(b, lub, 0.42 * vol, 0);
+        mix.add(b + 0.17, lub, 0.26 * vol, 0);
+      }
+    }
+    // lider degisimi: kisa hava sesi
+    for (const lv of d.leadVs) {
+      const w = noiseBurst(br, 0.32, { tau: 10, hp: 900, lp: 5000 });
+      for (let i = 0; i < w.length; i++) w[i] *= Math.sin((Math.PI * i) / w.length) ** 2;
+      mix.add(lv - 0.12, w, 0.14 * vol, 0);
     }
   }
 

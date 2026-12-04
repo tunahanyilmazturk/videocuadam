@@ -8,6 +8,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { MeshPhysicalMaterial } from "three";
 import { simTimeAt } from "../../../core/timeline";
+import { beatPulse, dramaTimes, leadPunch } from "../drama";
 import { rankAt } from "../run";
 import { Celebration3D } from "./Celebration3D";
 import { GalaCelebrationHud, GalaRaceHud } from "./GalaHud";
@@ -67,6 +68,21 @@ const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>
     .sort((a, b) => a.ft! - b.ft!);
   const focus = camFocus(camera, frame);
 
+  // gala: lider degisiminde kisa yakinlasma, finalde yavas itis + nabiz
+  const drama = useMemo(
+    () => (run.style === "gala" ? dramaTimes({ timeline: run.timeline, sampler, track: run.track, finishTimes: run.finishTimes, leadChanges: run.leadChanges }) : null),
+    [run, sampler],
+  );
+  let fovOffset = 0;
+  if (drama && part.phase === "race") {
+    const vt = frame / fps;
+    fovOffset -= 3.2 * leadPunch(drama.leadVs, vt);
+    if (drama.finalV != null && vt >= drama.finalV && vt < drama.slowV) {
+      const k = Math.min(1, (vt - drama.finalV) / Math.max(0.5, drama.slowV - drama.finalV));
+      fovOffset -= 4 * k * k + 0.8 * beatPulse(drama.beats, vt);
+    }
+  }
+
   return (
     <AbsoluteFill style={{ background: run.palette.skyBottom }}>
       <ThreeCanvas
@@ -94,7 +110,7 @@ const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>
             <Track run={run} t={t} lib={lib} />
             <Marbles run={run} sample={sample} materials={marbleMats} leader={order[0]} frame={frame} />
             <Dust run={run} frame={frame} color={run.palette.neon} />
-            <CameraRig camera={camera} frame={frame} />
+            <CameraRig camera={camera} frame={frame} fovOffset={fovOffset} />
           </>
         )}
       </ThreeCanvas>
