@@ -159,7 +159,7 @@ function modal({ title, body = "", actions = [], wide = false, onMount }) {
 const confirmBox = (title, text, okLabel = "Onayla") =>
   modal({
     title,
-    body: `<p class="muted" style="margin:0">${esc(text)}</p>`,
+    body: `<p class="muted" style="margin:0;white-space:pre-line">${esc(text)}</p>`,
     actions: [
       { label: "Vazgeç", value: false },
       { label: okLabel, kind: "danger", value: true },
@@ -925,7 +925,26 @@ async function renderLibrary(main) {
       <button class="toggle-chip" id="lib-fav">${icon("star", 15)} Yalnızca favoriler</button>
       <span class="muted" style="margin-left:auto;font-size:13px">${libCache.length} video</span>
     </div>
+    ${libCache.some(looksAutoNamed) ? `<div class="note lib-rename"><span>${libCache.filter(looksAutoNamed).length} videonun dosya adı otomatik kod (ör. <b>${esc(libCache.find(looksAutoNamed).name)}</b>). İçeriği anlatan adlara çevrilebilir.</span><button class="btn sm primary" id="lib-autoname">${icon("edit", 14)} Adları düzenle</button></div>` : ""}
     <div id="lib-grid"></div>`;
+  const an = $("#lib-autoname", main);
+  if (an)
+    an.onclick = async () => {
+      const todo = libCache.filter(looksAutoNamed);
+      const ok = await confirmBox(
+        "Dosya adlarını düzenle",
+        todo.map((v) => `${v.name}  →  ${v.suggestedName}`).join("\n"),
+        "Yeniden adlandır",
+      );
+      if (!ok) return;
+      try {
+        const r = await api("/api/library-autoname", { method: "POST", body: { files: todo.map((v) => v.file) } });
+        toast(`${r.renamed.length} video yeniden adlandırıldı.`, "ok");
+        renderLibrary(main);
+      } catch (e) {
+        toast(e.message, "err");
+      }
+    };
   const rerender = () => drawLibrary(main);
   ["lib-q", "lib-cat", "lib-status", "lib-sort"].forEach((id) => $("#" + id, main).addEventListener("input", rerender));
   $("#lib-fav", main).onclick = (e) => {
@@ -953,7 +972,19 @@ function drawLibrary(main) {
     box.innerHTML = emptyBox("Eşleşen video yok", "Arama veya filtreleri değiştirmeyi deneyin.");
     return;
   }
-  box.innerHTML = `<div class="vgrid">${list.map(libCard).join("")}</div>`;
+  if (sort === "big" || list.length <= 6) box.innerHTML = `<div class="vgrid">${list.map(libCard).join("")}</div>`;
+  else {
+    const groups = [];
+    for (const v of list) {
+      const k = dayLabel(v.createdAt);
+      if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] });
+      groups[groups.length - 1].items.push(v);
+    }
+    box.innerHTML = groups
+      .map((g) => `<section class="vgroup"><h2 class="vgroup-h">${esc(g.k)}<span>${g.items.length} video</span></h2><div class="vgrid">${g.items.map(libCard).join("")}</div></section>`)
+      .join("");
+  }
+  scheduleCoverPoll(main);
   box.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => libAction(b.dataset.f, b.dataset.a, main)));
   box.querySelectorAll("[data-status-sel]").forEach((s) => (s.onchange = async () => {
     try {
@@ -965,37 +996,85 @@ function drawLibrary(main) {
       toast(e.message, "err");
     }
   }));
-  box.querySelectorAll("[data-play]").forEach((b) => (b.onclick = () => openPlayer(b.dataset.play)));
+  box.querySelectorAll("[data-play]").forEach((b) => (b.onclick = () => openPlayer(b.dataset.play, libCache.find((x) => x.file === b.dataset.play)?.title)));
+}
+
+const SIM_SHORT = { "marble-race": "Ülke yarışı", "last-ball-standing": "Arena", "durability-lab": "Dayanıklılık" };
+const fmtClock = (s) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
+const dayLabel = (t) => {
+  const d = new Date(t);
+  const today = new Date();
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(today) - start(d)) / 86400000);
+  if (diff === 0) return "Bugün";
+  if (diff === 1) return "Dün";
+  if (diff < 7) return `${diff} gün önce`;
+  return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+};
+const looksAutoNamed = (v) => !/\s/.test(v.name) && v.suggestedName && v.suggestedName !== v.name;
+
+// eksik kapaklar sunucuda arka planda uretilir; hazir olunca kartlari yenile
+let coverPollTimer = null;
+let coverPollTries = 0;
+function scheduleCoverPoll(main) {
+  clearTimeout(coverPollTimer);
+  if (!libCache.some((v) => v.coverPending)) {
+    coverPollTries = 0;
+    return;
+  }
+  if (coverPollTries++ > 40) return;
+  coverPollTimer = setTimeout(async () => {
+    if (!document.body.contains(main) || !$("#lib-grid", main)) return;
+    try {
+      const r = await api("/api/library");
+      const changed = r.videos.some((n) => {
+        const o = libCache.find((x) => x.file === n.file);
+        return o && o.coverPending && !n.coverPending;
+      });
+      if (changed) {
+        libCache = r.videos;
+        drawLibrary(main);
+      } else scheduleCoverPoll(main);
+    } catch {}
+  }, 2500);
 }
 
 function libCard(v) {
   const f = encodeURIComponent(v.file);
+  const flag = v.flag ? `<img class="vflag" src="/flags/${esc(v.flag)}.svg" alt="" />` : "";
   return `
-    <div class="vcard">
-      <div class="vcover" style="${v.cover ? `background-image:url('${v.cover}')` : ""}">
-        ${v.cover ? "" : icon("film", 28)}
+    <article class="vcard">
+      <div class="vcover ${v.cover ? "" : "empty"}" style="${v.cover ? `background-image:url('${v.cover}')` : ""}">
+        ${v.cover ? "" : `<div class="vcover-wait">${v.coverPending ? `<span class="spin"></span>Kapak hazırlanıyor` : icon("film", 28)}</div>`}
+        <span class="vtype t-${esc(v.simId)}">${esc(SIM_SHORT[v.simId] || v.category)}</span>
+        <button class="vfav ${v.favorite ? "on" : ""}" title="${v.favorite ? "Favorilerden çıkar" : "Favorilere ekle"}" aria-pressed="${v.favorite}" data-a="fav" data-f="${esc(v.file)}">${icon("star", 15)}</button>
+        ${v.durationSec ? `<span class="vdur">${fmtClock(v.durationSec)}</span>` : ""}
         <button class="play" data-play="${esc(v.file)}" aria-label="Oynat">${icon("play", 20)}</button>
-        <span class="vstatus"><span class="badge ${v.status}">${STATUS_LABEL[v.status]}</span></span>
-        ${v.favorite ? `<span class="fav" style="padding:4px;color:#fbbf24">${icon("star", 14)}</span>` : ""}
       </div>
       <div class="vbody">
-        <div class="vname" title="${esc(v.file)}">${esc(v.title)}</div>
-        <div class="vmeta">${esc(v.category)} · ${esc(v.resolution || "—")} · ${v.fps ? v.fps + " FPS" : "—"}<br/>${fmtSec(v.durationSec)} · ${fmtBytes(v.size)} · ${fmtDate(v.createdAt)}</div>
-        ${v.winner ? `<div class="vmeta">Kazanan: <b style="color:var(--text)">${esc(v.winner)}</b></div>` : ""}
-        <select class="select vstatus-select" data-status-sel="${esc(v.file)}" style="padding:6px 8px;font-size:12.5px">
-          ${["taslak", "hazir", "paylasildi"].map((s) => `<option value="${s}" ${v.status === s ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}
-        </select>
+        <h3 class="vtitle" title="${esc(v.title)}">${flag}<span>${esc(v.title)}</span></h3>
+        ${v.tags?.length ? `<div class="vtags">${v.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+        <div class="vmeta">${fmtSec(v.durationSec)} · ${fmtBytes(v.size)} · ${fmtDate(v.createdAt)}</div>
+        <div class="vfile" title="Dosya adı: ${esc(v.file)}">${icon("folder", 12)} ${esc(v.file)}</div>
+        <label class="vstate">
+          <span>Durum</span>
+          <select class="select" data-status-sel="${esc(v.file)}">
+            ${["taslak", "hazir", "paylasildi"].map((s) => `<option value="${s}" ${v.status === s ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}
+          </select>
+        </label>
+        <div class="vmain">
+          <button class="btn sm" data-play="${esc(v.file)}">${icon("play", 14)} İzle</button>
+          <a class="btn sm" href="/out/${f}" download>${icon("download", 14)} İndir</a>
+          <button class="btn sm" data-a="social" data-f="${esc(v.file)}">${icon("sparkle", 14)} Metin</button>
+        </div>
         <div class="vactions">
-          <button class="icon-btn ${v.favorite ? "fav-on" : ""}" title="Favori" data-a="fav" data-f="${esc(v.file)}">${icon("star", 16)}</button>
-          <a class="icon-btn" title="İndir" href="/out/${f}" download style="display:inline-grid">${icon("download", 16)}</a>
-          <button class="icon-btn" title="Yeniden adlandır" data-a="rename" data-f="${esc(v.file)}">${icon("edit", 16)}</button>
-          <button class="icon-btn" title="Kapak oluştur" data-a="cover" data-f="${esc(v.file)}">${icon("image", 16)}</button>
-          <button class="icon-btn" title="Sosyal medya metni" data-a="social" data-f="${esc(v.file)}">${icon("sparkle", 16)}</button>
-          <button class="icon-btn" title="Klasörde aç" data-a="reveal" data-f="${esc(v.file)}">${icon("folder", 16)}</button>
-          <button class="icon-btn danger" title="Sil" data-a="delete" data-f="${esc(v.file)}">${icon("trash", 16)}</button>
+          <button class="icon-btn" title="Yeniden adlandır" aria-label="Yeniden adlandır" data-a="rename" data-f="${esc(v.file)}">${icon("edit", 16)}</button>
+          <button class="icon-btn" title="Kapağı yeniden oluştur" aria-label="Kapağı yeniden oluştur" data-a="cover" data-f="${esc(v.file)}">${icon("image", 16)}</button>
+          <button class="icon-btn" title="Klasörde göster" aria-label="Klasörde göster" data-a="reveal" data-f="${esc(v.file)}">${icon("folder", 16)}</button>
+          <button class="icon-btn danger" title="Sil" aria-label="Sil" data-a="delete" data-f="${esc(v.file)}">${icon("trash", 16)}</button>
         </div>
       </div>
-    </div>`;
+    </article>`;
 }
 
 async function libAction(file, act, main) {
@@ -1009,9 +1088,15 @@ async function libAction(file, act, main) {
       const base = file.replace(/\.mp4$/, "");
       const name = await modal({
         title: "Yeniden adlandır",
-        body: `<label class="label" for="rn">Yeni ad</label><input id="rn" class="input" value="${esc(base)}" maxlength="80" /><div class="hint">Dosya adı değişir. Harf, rakam, boşluk, nokta, tire ve alt çizgi kullanılabilir.</div>`,
+        body: `<label class="label" for="rn">Yeni ad</label><input id="rn" class="input" value="${esc(base)}" maxlength="80" />${
+          v.suggestedName && v.suggestedName !== base ? `<button type="button" class="btn sm" id="rn-sug" style="margin-top:8px">${icon("sparkle", 14)} Öneriyi kullan: ${esc(v.suggestedName)}</button>` : ""
+        }<div class="hint">Dosya adı değişir. Harf, rakam, boşluk, nokta, tire ve alt çizgi kullanılabilir.</div>`,
         actions: [{ label: "Vazgeç", value: false }, { label: "Kaydet", kind: "primary", get: (r) => $("#rn", r).value.trim() || false }],
-        onMount: (r) => setTimeout(() => $("#rn", r)?.select(), 30),
+        onMount: (r) => {
+          setTimeout(() => $("#rn", r)?.select(), 30);
+          const sb = $("#rn-sug", r);
+          if (sb) sb.onclick = () => ($("#rn", r).value = v.suggestedName);
+        },
       });
       if (!name || name === base) return;
       await api(`/api/library/${encodeURIComponent(file)}`, { method: "PATCH", body: { name } });
@@ -1040,9 +1125,9 @@ async function libAction(file, act, main) {
   }
 }
 
-function openPlayer(file) {
+function openPlayer(file, title) {
   modal({
-    title: file.replace(/\.mp4$/, ""),
+    title: title || file.replace(/\.mp4$/, ""),
     wide: true,
     body: `<video src="/out/${encodeURIComponent(file)}" controls autoplay playsinline></video>`,
     actions: [{ label: "Kapat", value: true }],

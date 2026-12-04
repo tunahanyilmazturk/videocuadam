@@ -377,6 +377,22 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
   }
 
   if (method === "GET" && path === "/api/library") return json(res, 200, { videos: listLibrary() });
+  // otomatik adli (bosluksuz, kisa-cizgili) dosyalari anlamli adlara cevir
+  if (method === "POST" && path === "/api/library-autoname") {
+    const b = (await readBody(req)) as { files?: string[] };
+    const wanted = new Set(Array.isArray(b.files) ? b.files : []);
+    const done: { from: string; to: string }[] = [];
+    for (const v of listLibrary()) {
+      if (!wanted.has(v.file) || v.suggestedName === v.name) continue;
+      try {
+        const to = updateVideo(v.file, { name: v.suggestedName });
+        done.push({ from: v.file, to });
+      } catch {
+        /* cakisma vb.: atla */
+      }
+    }
+    return json(res, 200, { renamed: done });
+  }
 
   const vMatch = path.match(/^\/api\/library\/([^/]+)(?:\/(cover|reveal|social))?$/);
   if (vMatch) {
@@ -434,6 +450,9 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     const f = normalize(join(outDir, decodeURIComponent(path.slice(5))));
     if (!f.startsWith(outDir)) return json(res, 403, { error: "Erişim reddedildi." });
     return serveFile(res, f);
+  }
+  if (method === "GET" && /^\/flags\/[a-z]{2}\.svg$/.test(path)) {
+    return serveFile(res, join(root, "public", "flags", path.slice(7)));
   }
   if (method === "GET" && path.startsWith("/covers/")) {
     const f = normalize(join(coversDir, decodeURIComponent(path.slice(8))));

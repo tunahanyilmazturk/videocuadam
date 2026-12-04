@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { constants as osConstants, cpus, setPriority } from "node:os";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Rng } from "../../src/core/rng";
@@ -15,7 +15,8 @@ import { arenaSignature } from "../../src/sims/last-ball-standing/arena";
 import { DEFAULT_CONFIG as LBS_DEFAULT, type LastBallConfig } from "../../src/sims/last-ball-standing/config";
 import { getState, save, dataPath, type Quality, type QueueItem, type RenderLoad } from "./store";
 import { buildConfig, defaultSettings, QUALITY_LABELS, simById, slugify, validateSettings } from "./sims";
-import { root } from "./paths";
+import { outDir, root } from "./paths";
+import { suggestFileName } from "./library";
 
 const children = new Map<string, ChildProcess>();
 
@@ -335,6 +336,19 @@ const startItem = (item: QueueItem) => {
 const recordLibrary = (item: QueueItem) => {
   const st = getState();
   if (!item.output) return;
+  // anlamli dosya adi: "16 Ülke Yarışı - Fas kazandı.mp4" (taslak kalite adini korur)
+  if (!item.output.endsWith("-preview.mp4")) {
+    try {
+      const next = suggestFileName(item.simId, item.runId ?? item.output.replace(/\.mp4$/, ""));
+      if (next !== item.output && !existsSync(join(outDir, next))) {
+        renameSync(join(outDir, item.output), join(outDir, next));
+        pushLog(item, `Dosya adı: ${next}`);
+        item.output = next;
+      }
+    } catch {
+      /* ad degistirilemezse eski adla devam */
+    }
+  }
   st.library[item.output] = {
     runId: item.runId,
     simId: item.simId,

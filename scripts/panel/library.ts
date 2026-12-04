@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { getState, save, type VideoStatus } from "./store";
 import { coversDir, outDir, runsDir } from "./paths";
 import { QUALITY_LABELS, SIMS } from "./sims";
+import { COUNTRIES } from "../../src/sims/marble-race/countries";
 
 type Manifest = {
   durationInFrames: number;
@@ -31,6 +32,86 @@ const coverFor = (file: string) => {
   return existsSync(p) ? `/covers/${encodeURIComponent(file.replace(/\.mp4$/, ".jpg"))}` : null;
 };
 
+type RunLite = { countries?: { iso2: string; name: string; tr?: string }[]; winner?: number; style?: string };
+const runCache = new Map<string, { mtime: number; run: RunLite | null }>();
+const readRunLite = (runId: string): RunLite | null => {
+  const p = join(runsDir, runId, "run.json");
+  if (!existsSync(p)) return null;
+  const mtime = statSync(p).mtimeMs;
+  const hit = runCache.get(runId);
+  if (hit && hit.mtime === mtime) return hit.run;
+  let run: RunLite | null = null;
+  try {
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    run = { countries: j.countries, winner: j.winner, style: j.style };
+  } catch {
+    run = null;
+  }
+  runCache.set(runId, { mtime, run });
+  return run;
+};
+
+const trCountry = (name: string) => COUNTRIES.find((c) => c.name === name)?.tr ?? name;
+const cap = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1).toLocaleLowerCase("tr");
+
+/** Videonun icerigini anlatan Turkce baslik ve etiketler (manifestten turetilir). */
+export const describeVideo = (simId: string, runId: string) => {
+  const man = readManifest(runId);
+  const run = readRunLite(runId);
+  const s = (man?.summary ?? {}) as Record<string, unknown>;
+  const tags: string[] = [];
+  let title = "";
+  let winner: string | null = null;
+  let flag: string | null = null;
+  if (simId === "marble-race") {
+    const n = run?.countries?.length ?? 0;
+    const w = run?.countries && run.winner != null ? run.countries[run.winner] : null;
+    winner = w ? (w.tr ?? trCountry(w.name)) : s.winner ? trCountry(String(s.winner)) : null;
+    flag = w?.iso2 ?? null;
+    title = `${n ? n + " Ülke Yarışı" : "Ülke Yarışı"}${winner ? " · " + winner + " kazandı" : ""}`;
+    tags.push(run?.style === "gala" ? "Gala" : "Klasik");
+    const lc = Number(s.leadChanges ?? 0);
+    if (lc) tags.push(`${lc} lider değişimi`);
+    const pod = s.podium as { time: number }[] | undefined;
+    if (pod && pod.length > 1 && pod[1].time - pod[0].time < 0.5) tags.push("Foto finiş");
+  } else if (simId === "last-ball-standing") {
+    winner = s.winner ? cap(String(s.winner)) : null;
+    title = `${s.balls ?? "?"} Top Arenası${winner ? " · " + winner + " hayatta kaldı" : ""}`;
+    if (s.teams) tags.push(`${s.teams} renk`);
+    if (s.difficulty) tags.push(cap(String(s.difficulty)));
+  } else if (simId === "durability-lab") {
+    const results = (s.results as { result: string }[] | undefined) ?? [];
+    const held = results.filter((r) => r.result === "DAYANDI").length;
+    title = `${s.object ?? "Sıcak cisim"} · ${results.length} malzeme`;
+    winner = held ? String(s.winner ?? "") : "Hiçbiri dayanmadı";
+    tags.push(`${held}/${results.length} dayandı`);
+  }
+  return { title: title || runId, winner, flag, tags, man };
+};
+
+/** Dosya adi onerisi: "16 Ülke Yarışı - Fas kazandı" (cakisirsa sonuna sayi eklenir). */
+export const suggestFileName = (simId: string, runId: string, current?: string) => {
+  const d = describeVideo(simId, runId);
+  const base = d.title
+    .replace(/·/g, "-")
+    .replace(/[^\p{L}\p{N} ._-]+/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 70) || runId;
+  let name = `${base}.mp4`;
+  for (let i = 2; existsSync(join(outDir, name)) && name !== current; i++) name = `${base} ${i}.mp4`;
+  return name;
+};
+
+// eksik kapaklari arka planda sirayla uret (bir seferde bir ffmpeg)
+const coverPending = new Set<string>();
+let coverChain: Promise<unknown> = Promise.resolve();
+const ensureCover = (file: string) => {
+  if (coverPending.has(file)) return;
+  coverPending.add(file);
+  coverChain = coverChain.then(() => makeCover(file).catch(() => undefined)).finally(() => coverPending.delete(file));
+};
+
 export const listLibrary = () => {
   const st = getState();
   if (!existsSync(outDir)) return [];
@@ -40,12 +121,16 @@ export const listLibrary = () => {
       const stat = statSync(join(outDir, file));
       const meta = st.library[file];
       const runId = meta?.runId ?? runIdFromFile(file);
-      const man = readManifest(runId);
-      const quality = file.endsWith("-preview.mp4") ? "taslak" : "standart";
       const simId = meta?.simId ?? simFromFile(file);
+      const d = describeVideo(simId, runId);
+      const man = d.man;
+      const quality = file.endsWith("-preview.mp4") ? "taslak" : "standart";
+      const cover = coverFor(file);
+      if (!cover) ensureCover(file);
       return {
         file,
-        title: meta?.title ?? file.replace(/\.mp4$/, ""),
+        title: d.title,
+        name: file.replace(/\.mp4$/, ""),
         simId,
         category: SIMS.find((s) => s.id === simId)?.title ?? simId,
         runId,
@@ -58,8 +143,13 @@ export const listLibrary = () => {
         favorite: meta?.favorite ?? false,
         status: (meta?.status ?? "taslak") as VideoStatus,
         settings: meta?.settings ?? null,
-        winner: man?.summary.winner ?? null,
-        cover: coverFor(file),
+        winner: d.winner,
+        flag: d.flag,
+        tags: d.tags,
+        suggestedName: suggestFileName(simId, runId, file).replace(/\.mp4$/, ""),
+        seed: man?.seed ?? null,
+        cover,
+        coverPending: !cover,
       };
     })
     .sort((a, b) => b.createdAt - a.createdAt);
@@ -82,6 +172,18 @@ export const updateVideo = (file: string, patch: { name?: string; favorite?: boo
   const st = getState();
   resolveFile(file);
   let target = file;
+  // panel disinda (komut satirindan) uretilen videolarin run baglantisini ad degismeden once sabitle
+  if (!st.library[file]) {
+    st.library[file] = {
+      runId: runIdFromFile(file),
+      simId: simFromFile(file),
+      title: file.replace(/\.mp4$/, ""),
+      settings: {},
+      createdAt: statSync(join(outDir, file)).mtimeMs,
+      favorite: false,
+      status: "taslak" as VideoStatus,
+    };
+  }
   if (patch.name !== undefined) {
     const next = safeName(patch.name);
     if (next !== file) {
@@ -136,14 +238,20 @@ export const makeCover = (file: string): Promise<string> => {
   const meta = getState().library[file];
   const runId = meta?.runId ?? runIdFromFile(file);
   const runJson = join(runsDir, runId, "run.json");
-  if (!existsSync(runJson)) throw new Error("Kapak için yarış verisi bulunamadı.");
-  const run = JSON.parse(readFileSync(runJson, "utf8")) as { timeline: { parts: { phase: string; videoStart: number }[] }; fps: number };
-  const cel = run.timeline.parts.find((x) => x.phase === "celebration");
-  const at = cel ? cel.videoStart + 1.2 : 2;
+  let seek: string[] = ["-sseof", "-2.5"]; // veri yoksa: sonuc ekrani (bitise 2,5 sn kala)
+  if (existsSync(runJson)) {
+    try {
+      const run = JSON.parse(readFileSync(runJson, "utf8")) as { timeline?: { parts: { phase: string; videoStart: number }[] } };
+      const cel = run.timeline?.parts.find((x) => x.phase === "celebration");
+      if (cel) seek = ["-ss", (cel.videoStart + 1.2).toFixed(2)];
+    } catch {
+      /* varsayilan kare */
+    }
+  }
   mkdirSync(coversDir, { recursive: true });
   const outJpg = join(coversDir, file.replace(/\.mp4$/, ".jpg"));
   return new Promise((resolve, reject) => {
-    const child = spawn("ffmpeg", ["-y", "-loglevel", "error", "-ss", at.toFixed(2), "-i", p, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", outJpg], { windowsHide: true });
+    const child = spawn("ffmpeg", ["-y", "-loglevel", "error", ...seek, "-i", p, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", outJpg], { windowsHide: true });
     let err = "";
     child.stderr.on("data", (d) => (err += d));
     child.on("error", () => reject(new Error("ffmpeg bulunamadı. Kapak için ffmpeg PATH üzerinde olmalı.")));
@@ -170,7 +278,7 @@ export const socialText = (file: string) => {
   const man = readManifest(runId);
   if (!man) throw new Error("Bu video için yarış verisi bulunamadı.");
   const s = man.summary;
-  const winner = s.winner ?? "Bilinmeyen";
+  const winner = s.winner ? trCountry(s.winner) : "Bilinmeyen";
   if ((meta?.simId ?? simFromFile(file)) === "last-ball-standing") return arenaSocial(st.settings.brandSignature?.trim(), man);
   if ((meta?.simId ?? simFromFile(file)) === "durability-lab") return labSocial(st.settings.brandSignature?.trim(), man);
   const countries = Number(meta?.settings?.marbleCount ?? 16);
@@ -193,7 +301,7 @@ export const socialText = (file: string) => {
     .filter(Boolean)
     .join("\n\n");
   const hashtags = ["#marblerace", "#fizik", "#physicsvideo", "#simulasyon", "#reels", "#shorts", "#tiktok", tag ? `#${tag}` : ""].filter(Boolean);
-  const english = `${winner} won this ${countries}-country race through a ${segs}-obstacle physics track. Who do you think will win? Tell us in the comments!`;
+  const english = `${s.winner ?? winner} won this ${countries}-country race through a ${segs}-obstacle physics track. Who do you think will win? Tell us in the comments!`;
   return { titles, instagram, hashtags, english, winner, seed: seedNum };
 };
 
