@@ -29,6 +29,11 @@ import {
 import { deleteVideo, listLibrary, makeCover, revealVideo, socialText, updateVideo } from "./library";
 import { defaultSettings, QUALITY_LABELS, SIMS, simById, validateSettings, COUNTRY_COUNT } from "./sims";
 import { PALETTES } from "../../src/sims/marble-race/config";
+import { SHEET_MATERIALS } from "../../src/sims/durability-lab/materials";
+import { previewDurability } from "../../src/sims/durability-lab/producer";
+import type { DurabilityConfig } from "../../src/sims/durability-lab/config";
+import { buildConfig } from "./sims";
+import { concurrencyFor } from "./queue";
 import { COUNTRIES } from "../../src/sims/marble-race/countries";
 
 const PORT = Number(process.env.PANEL_PORT ?? 4000);
@@ -117,6 +122,8 @@ const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
 };
 
 const serveFile = (res: ServerResponse, file: string) => {
@@ -219,6 +226,7 @@ const itemView = (q: ReturnType<typeof getState>["queue"][number], full: boolean
     elapsed: q.startedAt ? elapsed : 0,
     output: q.output ?? null,
     error: q.error ?? null,
+    eta: q.status === "running" ? (q.eta ?? null) : null,
     batchId: q.batchId ?? null,
     log: full ? q.log.slice(-120) : undefined,
   };
@@ -233,6 +241,13 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
 
   if (method === "GET" && (path === "/" || path === "/index.html")) return serveFile(res, join(root, "panel", "index.html"));
   if (method === "GET" && (path === "/app.js" || path === "/app.css")) return serveFile(res, join(root, "panel", path.slice(1)));
+  // yazi tipleri: projede zaten kurulu @fontsource paketleri (internet gerekmez)
+  if (method === "GET" && path.startsWith("/fonts/")) {
+    const fontRoot = join(root, "node_modules", "@fontsource");
+    const f = normalize(join(fontRoot, decodeURIComponent(path.slice(7))));
+    if (!f.startsWith(fontRoot) || !/\.(css|woff2?)$/.test(f)) return json(res, 403, { error: "Erişim reddedildi." });
+    return serveFile(res, f);
+  }
 
   if (method === "GET" && path === "/api/bootstrap") {
     return json(res, 200, {
@@ -245,7 +260,20 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       countryCount: COUNTRY_COUNT,
       ffmpeg: ffmpegAvailable(),
       settings: st.settings,
+      labMaterials: Object.fromEntries(
+        Object.entries(SHEET_MATERIALS).map(([k, m]) => [k, { name: m.name, defaultThicknessMm: m.defaultThicknessMm, category: m.category, mech: m.mech, sources: m.sources.length }]),
+      ),
+      loads: (["dusuk", "normal", "yuksek"] as const).map((k) => ({ value: k, workers: concurrencyFor(k) })),
     });
+  }
+
+  if (method === "POST" && path === "/api/preview") {
+    const b = await readBody(req);
+    const simId = String(b.simId ?? "");
+    if (simId !== "durability-lab") throw new Error("Hızlı ön hesap yalnızca Fizik Dayanıklılık Testleri için var.");
+    const settings = validateSettings(simId, (b.settings as Record<string, unknown>) ?? {}, { requireSeed: false });
+    const cfg = buildConfig(simId, settings)["durability-lab"] as DurabilityConfig;
+    return json(res, 200, previewDurability(cfg));
   }
 
   if (method === "GET" && path === "/api/overview") {
@@ -292,7 +320,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
   }
 
   if (method === "GET" && path === "/api/queue") {
-    return json(res, 200, { items: st.queue.map((q) => itemView(q, false)), parallel: st.settings.parallel });
+    return json(res, 200, { items: st.queue.map((q) => itemView(q, false)), parallel: st.settings.parallel, paused: st.settings.paused, renderLoad: st.settings.renderLoad });
   }
 
   if (method === "GET" && path.startsWith("/api/queue/") && path.split("/").length === 4) {
@@ -390,6 +418,11 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     const parallel = Math.round(Number(b.parallel ?? st.settings.parallel));
     if (!(parallel >= 1 && parallel <= 3)) throw new Error("Eş zamanlı üretim 1–3 arasında olmalı.");
     st.settings.parallel = parallel;
+    if (b.renderLoad !== undefined) {
+      if (!["dusuk", "normal", "yuksek"].includes(String(b.renderLoad))) throw new Error("Geçersiz bilgisayar yükü.");
+      st.settings.renderLoad = String(b.renderLoad) as typeof st.settings.renderLoad;
+    }
+    if (typeof b.paused === "boolean") st.settings.paused = b.paused;
     if (typeof b.brandName === "string") st.settings.brandName = b.brandName.slice(0, 40);
     if (typeof b.brandSignature === "string") st.settings.brandSignature = b.brandSignature.slice(0, 200);
     save();

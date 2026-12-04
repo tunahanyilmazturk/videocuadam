@@ -4,6 +4,7 @@
  * kaydedilir, panel kapanip acilinca kaldigi yerden gosterilir.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { constants as osConstants, cpus, setPriority } from "node:os";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -12,7 +13,7 @@ import { DEFAULT_CONFIG, PALETTES } from "../../src/sims/marble-race/config";
 import { generateTrack } from "../../src/sims/marble-race/track/generator";
 import { arenaSignature } from "../../src/sims/last-ball-standing/arena";
 import { DEFAULT_CONFIG as LBS_DEFAULT, type LastBallConfig } from "../../src/sims/last-ball-standing/config";
-import { getState, save, dataPath, type Quality, type QueueItem } from "./store";
+import { getState, save, dataPath, type Quality, type QueueItem, type RenderLoad } from "./store";
 import { buildConfig, defaultSettings, QUALITY_LABELS, simById, slugify, validateSettings } from "./sims";
 import { root } from "./paths";
 
@@ -36,10 +37,27 @@ const pushLog = (item: QueueItem, line: string) => {
 
 const parseLine = (item: QueueItem, line: string) => {
   for (const [re, label] of STAGES) if (re.test(line)) item.stage = label;
-  const p = line.match(/render %(\d+)/);
-  if (p) item.progress = Number(p[1]);
+  const p = line.match(/render %(\d+) \((\d+) kare, (\d+) sn\)/);
+  if (p) {
+    const pct = Number(p[1]);
+    const sec = Number(p[3]);
+    item.progress = pct;
+    // ilk %3'te tahmin oynak oldugu icin gosterme
+    item.eta = pct >= 3 && pct < 100 ? Math.round((sec * (100 - pct)) / pct) : undefined;
+  } else {
+    const p2 = line.match(/render %(\d+)/);
+    if (p2) item.progress = Number(p2[1]);
+  }
   const m = line.match(/MP4 hazir: (.+?) \(/);
   if (m) item.output = m[1].split(/[\\/]/).pop()!;
+};
+
+/** Yuk ayarina gore Remotion isci sayisi. "normal" produce.ts varsayilaniyla aynidir. */
+export const concurrencyFor = (load: RenderLoad) => {
+  const n = cpus().length;
+  if (load === "dusuk") return Math.max(1, Math.round(n / 6));
+  if (load === "yuksek") return Math.max(2, Math.min(12, n - 2));
+  return Math.max(2, Math.min(8, Math.floor(n / 2)));
 };
 
 const runId = (simId: string, seed: string, id: string) => `${simId}-${slugify(seed)}-${id}`;
@@ -257,6 +275,8 @@ const startItem = (item: QueueItem) => {
     name,
     "--quality",
     item.quality,
+    "--concurrency",
+    String(concurrencyFor(getState().settings.renderLoad)),
   ];
 
   item.status = "running";
@@ -265,8 +285,17 @@ const startItem = (item: QueueItem) => {
   item.progress = 0;
   pushLog(item, `Kalite: ${QUALITY_LABELS[item.quality]}`);
 
+  const load = getState().settings.renderLoad;
+  pushLog(item, `Bilgisayar yükü: ${load} (${concurrencyFor(load)} işçi)`);
   const child = spawn(process.execPath, args, { cwd: root, windowsHide: true });
   children.set(item.id, child);
+  // dusuk/normal: surec onceligini dusur; Chrome ve ffmpeg bu onceligi devralir,
+  // boylece render surerken bilgisayar kullanilabilir kalir
+  if (load !== "yuksek" && child.pid) {
+    try {
+      setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {}
+  }
   const onData = (chunk: Buffer) => {
     for (const line of chunk.toString("utf8").split(/\r?\n/)) {
       if (!line.trim()) continue;
@@ -287,6 +316,7 @@ const startItem = (item: QueueItem) => {
       save();
       return;
     }
+    item.eta = undefined;
     if (code === 0 && item.output) {
       item.status = "done";
       item.stage = "Tamamlandı";
@@ -318,6 +348,7 @@ const recordLibrary = (item: QueueItem) => {
 
 export const tick = () => {
   const st = getState();
+  if (st.settings.paused) return;
   const running = st.queue.filter((q) => q.status === "running").length;
   let slots = Math.max(1, st.settings.parallel) - running;
   for (const item of st.queue) {

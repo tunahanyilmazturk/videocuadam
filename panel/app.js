@@ -48,12 +48,33 @@ const ICONS = {
   share: "M4 12v7h16v-7|M12 3v12|M8 7l4-4 4 4",
   reset: "M3 12a9 9 0 1 0 3-6.7|M3 4v5h5",
   save: "M5 3h11l3 3v15H5z|M8 3v5h8V3|M8 21v-6h8v6",
+  pause: "M8 5v14|M16 5v14",
+  flame: "M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z",
 };
 const icon = (name, size = 18) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(ICONS[name] || "")
     .split("|")
     .map((d) => `<path d="${d}"/>`)
     .join("")}</svg>`;
+
+const LOAD_LABEL = { dusuk: "Düşük", normal: "Normal", yuksek: "Hızlı" };
+const LOAD_HINT = {
+  dusuk: "Bilgisayar rahat kullanılır, render en uzun sürer.",
+  normal: "Dengeli. Render sürerken bilgisayar biraz yavaşlar.",
+  yuksek: "En hızlı render. Bu sırada bilgisayarı kullanmak zorlaşır.",
+};
+
+/** Dayaniklilik testi hazir malzeme setleri (kutuphanedeki malzemelerle). */
+const LAB_PRESETS = [
+  { name: "Varsayılan 6 malzeme", rows: [["kagit", 0.1], ["folyo", 0.02], ["polikarbonat", 2], ["kontrplak", 5], ["aluminyum", 3], ["seramik", 10]] },
+  { name: "Alüminyum kalınlık serisi", rows: [["aluminyum", 0.5], ["aluminyum", 1], ["aluminyum", 2], ["aluminyum", 3], ["aluminyum", 5]] },
+  { name: "Ahşap kalınlık serisi", rows: [["kontrplak", 3], ["kontrplak", 5], ["kontrplak", 9], ["kontrplak", 12], ["kontrplak", 18]] },
+  { name: "Plastik kalınlık serisi", rows: [["polikarbonat", 1], ["polikarbonat", 2], ["polikarbonat", 4], ["polikarbonat", 6]] },
+  { name: "Kağıt, ahşap, seramik", rows: [["kagit", 0.1], ["kontrplak", 5], ["seramik", 10]] },
+];
+
+const RESULT_CLASS = { DAYANDI: "ok", "DELİNDİ": "pierce", KIRILDI: "break", "DEFORME OLDU": "deform" };
+const CUP_CLASS = { "SAĞLAM": "ok", "ÇATLADI": "deform", KIRILDI: "break" };
 
 const STATUS_LABEL = { queued: "Sırada", running: "İşleniyor", done: "Tamamlandı", failed: "Başarısız", cancelled: "İptal edildi", ready: "Hazır", planned: "Yakında", taslak: "Taslak", hazir: "Paylaşılmaya hazır", paylasildi: "Paylaşıldı" };
 
@@ -308,19 +329,21 @@ async function renderNew(main) {
 
   main.innerHTML = `
     <div class="page-head">
-      <div><h2>Simülasyon seç</h2><p>Her tür kendi ayarlarıyla gelir. Yakında gelecek türler işaretlidir.</p></div>
+      <div><h2>Simülasyon seç</h2><p>Her tür kendi ayarlarıyla gelir.</p></div>
     </div>
     <div class="sims" id="sims">
-      ${sims.map((s) => `
-        <button class="simcard ${s.id === S.form.sim ? "on" : ""}" data-sim="${s.id}" ${s.status !== "ready" ? "disabled" : ""}>
-          <div class="ic">${icon(s.status === "ready" ? "zap" : "clock", 18)}</div>
-          <div class="between"><span class="t">${esc(s.title)}</span>${s.status === "ready" ? `<span class="badge ready">Hazır</span>` : `<span class="badge planned">Yakında</span>`}</div>
+      ${sims.filter((s) => s.status === "ready").map((s) => `
+        <button class="simcard ${s.id === S.form.sim ? "on" : ""}" data-sim="${s.id}" aria-pressed="${s.id === S.form.sim}">
+          <div class="ic">${icon(s.id === "durability-lab" ? "flame" : "zap", 18)}</div>
+          <span class="t">${esc(s.title)}</span>
           <div class="d">${esc(s.description)}</div>
         </button>`).join("")}
     </div>
+    ${sims.some((s) => s.status !== "ready") ? `<div class="planned-line"><span class="muted">Yakında:</span> ${sims.filter((s) => s.status !== "ready").map((s) => `<span class="planned-chip">${esc(s.title)}</span>`).join("")}</div>` : ""}
     <div class="two-col">
       <div class="card card-pad" id="form-card"></div>
       <div class="preview-wrap">
+        ${S.form.sim === "durability-lab" ? `<div class="card card-pad lab-preview" id="lab-preview"><div class="muted">Sonuçlar hesaplanıyor…</div></div>` : ""}
         <div class="card card-pad">
           <div class="card-title">Önizleme</div>
           <div class="phone" id="phone">
@@ -388,9 +411,14 @@ function drawForm(main) {
   sum.innerHTML = summaryHtml();
 
   bindForm(main, sim);
+  schedulePreview();
 }
 
 function fieldHtml(f, v) {
+  if (S.form?.sim === "durability-lab") {
+    if (/^mat\d+(Mm)?$/.test(f.key)) return "";
+    if (f.key === "materialCount") return materialTableHtml(v);
+  }
   const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : "";
   if (f.type === "seed") {
     return `<div class="field"><div class="field-head"><span class="label">${esc(f.label)}</span></div>
@@ -419,6 +447,76 @@ function fieldHtml(f, v) {
     return `<div class="field"><div class="between"><span class="label" style="margin:0">${esc(f.label)}</span><label class="switch"><input type="checkbox" data-bool="${f.key}" ${v[f.key] ? "checked" : ""}/><span></span></label></div>${hint}</div>`;
   }
   return "";
+}
+
+function materialTableHtml(v) {
+  const n = Number(v.materialCount);
+  const mats = S.boot.labMaterials || {};
+  const rows = Array.from({ length: n }, (_, k) => {
+    const i = k + 1;
+    const id = v[`mat${i}`];
+    return `<div class="mrow">
+      <span class="mnum" aria-hidden="true">${i}</span>
+      <select class="select" data-mat="${i}" aria-label="${i}. malzeme">${Object.entries(mats).map(([key, m]) => `<option value="${key}" ${key === id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>
+      <label class="mthick"><input class="input" type="number" min="0.01" max="30" step="0.01" value="${v[`mat${i}Mm`]}" data-k="mat${i}Mm" aria-label="${i}. malzeme kalınlığı (mm)" /><span>mm</span></label>
+      <button class="icon-btn danger" data-mrm="${i}" title="Bu malzemeyi çıkar" aria-label="${i}. malzemeyi çıkar" ${n <= 1 ? "disabled" : ""}>${icon("x", 15)}</button>
+    </div>`;
+  });
+  return `<div class="field">
+    <div class="field-head"><span class="label">Test malzemeleri</span><span class="muted" style="font-size:12px">${n} / 6</span></div>
+    <div class="mtable">${rows.join("")}</div>
+    <button class="btn sm ghost madd" data-madd ${n >= 6 ? "disabled" : ""}>${icon("plus", 15)} Malzeme ekle</button>
+    <div class="presets"><span class="label">Hazır setler</span><div class="chips">${LAB_PRESETS.map((p, i) => `<button class="chip" data-preset="${i}">${esc(p.name)}</button>`).join("")}</div></div>
+    <div class="hint">Her test aynı cisim, sıcaklık ve yükseklikle yapılır; yalnızca malzeme değişir. Malzeme türü değişince kalınlık kütüphane varsayılanına döner.</div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- dayaniklilik on hesabi
+let previewTimer = null;
+let previewSeq = 0;
+function schedulePreview() {
+  if (S.form?.sim !== "durability-lab") return;
+  clearTimeout(previewTimer);
+  const box = $("#lab-preview");
+  if (box) box.classList.add("busy");
+  previewTimer = setTimeout(runPreview, 350);
+}
+
+async function runPreview() {
+  const seq = ++previewSeq;
+  const box = $("#lab-preview");
+  if (!box) return;
+  try {
+    const d = await api("/api/preview", { method: "POST", body: { simId: "durability-lab", settings: S.form.values } });
+    if (seq !== previewSeq || !$("#lab-preview")) return;
+    box.innerHTML = labPreviewHtml(d);
+  } catch (e) {
+    if (seq !== previewSeq || !$("#lab-preview")) return;
+    box.innerHTML = `<div class="between"><h3 class="lp-title">Sonuç tahmini</h3></div><div class="error-box">${esc(e.message)}</div><div class="hint">Bu ayarlarla video üretilemez. Yukarıdaki değeri düzeltince tahmin yenilenir.</div>`;
+  }
+  box.classList.remove("busy");
+}
+
+function labPreviewHtml(d) {
+  const held = d.results.filter((r) => r.result === "DAYANDI").length;
+  const rows = d.results
+    .map((r) => {
+      const when = r.failTime != null ? `${r.failTime < 1 ? r.failTime.toFixed(2) : r.failTime.toFixed(1)} sn` : "test sonuna kadar";
+      return `<tr>
+        <td><b>${esc(r.name)}</b><div class="sub">${r.thicknessMm} mm · en sıcak yüzey ${r.maxTopC} °C${r.overridden?.length ? " · özellik düzenlendi" : ""}</div></td>
+        <td><span class="res ${RESULT_CLASS[r.result] || ""}">${esc(r.result)}</span><div class="sub">${esc(when)} · ${esc(r.detail)}</div></td>
+        <td><span class="cup ${CUP_CLASS[r.cup] || ""}">${esc(r.cup)}</span></td>
+      </tr>`;
+    })
+    .join("");
+  return `
+    <div class="between"><h3 class="lp-title">Sonuç tahmini</h3><span class="lp-meta">${d.computeMs} ms</span></div>
+    <p class="lp-lead">${held ? `${d.results.length} malzemeden <b>${held}</b> tanesi dayanıyor.` : `${d.results.length} malzemenin hiçbiri dayanmıyor.`} Video yaklaşık <b>${d.durationSec} sn</b> olacak.</p>
+    <table class="rtable">
+      <thead><tr><th>Malzeme</th><th>Sonuç</th><th>Bardak</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="hint">${d.object.massKg} kg ${esc(d.object.name.toLowerCase())}, ${d.object.temperatureC} °C, ${d.object.sizeCm} cm · ${esc(d.support.name)}, iç çap ${d.support.innerDiameterCm} cm. Videodaki sonuçla aynı hesap; basitleştirilmiş fizik modelidir, gerçek deney değildir.</div>`;
 }
 
 function batchHtml() {
@@ -460,8 +558,13 @@ function batchHtml() {
 
 function bindForm(main, sim) {
   const card = $("#form-card", main);
+  // drawForm her cagrida yalnizca icerigi yeniler; dinleyiciler kart basina bir kez eklenir.
+  // (Aksi halde "Malzeme ekle" gibi dugmeler birden cok kez calisir.)
+  if (card.dataset.bound) return;
+  card.dataset.bound = "1";
   const setVal = (k, val) => {
     S.form.values[k] = val;
+    if (k !== "seed") schedulePreview();
   };
   card.addEventListener("input", (e) => {
     const t = e.target;
@@ -489,6 +592,14 @@ function bindForm(main, sim) {
     if (t.dataset.bool) {
       setVal(t.dataset.bool, t.checked);
     }
+    if (t.dataset.mat) {
+      const i = t.dataset.mat;
+      setVal(`mat${i}`, t.value);
+      const def = S.boot.labMaterials?.[t.value]?.defaultThicknessMm;
+      if (def != null) setVal(`mat${i}Mm`, def);
+      drawForm(main);
+      return;
+    }
     // malzeme sayisi degisince yuvalar yeniden cizilsin
     if (t.dataset.range === "materialCount" || t.dataset.k === "materialCount") {
       setVal("materialCount", Number(t.value));
@@ -498,6 +609,42 @@ function bindForm(main, sim) {
   card.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.hasAttribute("data-madd")) {
+      const v = S.form.values;
+      const n = Number(v.materialCount);
+      if (n >= 6) return;
+      const used = new Set(Array.from({ length: n }, (_, k) => v[`mat${k + 1}`]));
+      const mats = S.boot.labMaterials || {};
+      const next = Object.keys(mats).find((k) => !used.has(k)) || Object.keys(mats)[0];
+      setVal(`mat${n + 1}`, next);
+      setVal(`mat${n + 1}Mm`, mats[next]?.defaultThicknessMm ?? 1);
+      setVal("materialCount", n + 1);
+      drawForm(main);
+      return;
+    }
+    if (b.dataset.mrm) {
+      const v = S.form.values;
+      const n = Number(v.materialCount);
+      if (n <= 1) return;
+      for (let j = Number(b.dataset.mrm); j < n; j++) {
+        v[`mat${j}`] = v[`mat${j + 1}`];
+        v[`mat${j}Mm`] = v[`mat${j + 1}Mm`];
+      }
+      setVal("materialCount", n - 1);
+      drawForm(main);
+      return;
+    }
+    if (b.dataset.preset) {
+      const p = LAB_PRESETS[Number(b.dataset.preset)];
+      p.rows.forEach(([id, mm], k) => {
+        S.form.values[`mat${k + 1}`] = id;
+        S.form.values[`mat${k + 1}Mm`] = mm;
+      });
+      setVal("materialCount", p.rows.length);
+      drawForm(main);
+      toast(`"${p.name}" seti yüklendi.`, "ok");
+      return;
+    }
     if (b.id === "reset-form") {
       S.form.values = defaultValues(S.form.sim);
       S.form.values.seed = randSeed();
@@ -637,14 +784,41 @@ async function renderQueue(main) {
   const q = await api("/api/queue");
   main.innerHTML = `
     <div class="queue-bar">
-      <div class="row muted" style="font-size:13px">${icon("cpu", 16)} Eş zamanlı üretim: <b style="color:var(--text)">${q.parallel}</b> <span>· ayarlardan değiştirilebilir</span></div>
+      <div class="row qcontrols">
+        <button class="btn sm ${q.paused ? "primary" : ""}" id="q-pause">${q.paused ? `${icon("play", 15)} Kuyruğu sürdür` : `${icon("pause", 15)} Kuyruğu duraklat`}</button>
+        <div class="load-ctl">
+          <span class="muted">Bilgisayar yükü</span>
+          <div class="seg sm" id="q-load">${S.boot.loads.map((l) => `<button data-load="${l.value}" class="${q.renderLoad === l.value ? "on" : ""}" title="${l.workers} işçi · ${esc(LOAD_HINT[l.value])}">${LOAD_LABEL[l.value]}</button>`).join("")}</div>
+        </div>
+      </div>
       <div class="row">
         <button class="btn sm ghost" id="clear-done">${icon("trash", 15)} Bitenleri temizle</button>
         <button class="btn sm" data-go="yeni">${icon("plus", 15)} Yeni video</button>
       </div>
     </div>
+    ${q.paused ? `<div class="note warn" style="margin-bottom:14px">Kuyruk duraklatıldı. Çalışan üretim bitene kadar sürer, sıradaki başlamaz.</div>` : ""}
+    <div class="hint" style="margin:-6px 0 14px">${esc(LOAD_HINT[q.renderLoad] || "")} Yük ayarı bir sonraki üretimden itibaren geçerli olur. Eş zamanlı üretim: ${q.parallel}.</div>
     <div id="qlist"></div>`;
   bindGo(main);
+  $("#q-pause", main).onclick = async () => {
+    try {
+      await api("/api/settings", { method: "PUT", body: { paused: !q.paused } });
+      toast(q.paused ? "Kuyruk sürdürüldü." : "Kuyruk duraklatıldı.", "ok");
+      renderQueue(main);
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  };
+  $$("[data-load]", main).forEach((b) => (b.onclick = async () => {
+    try {
+      await api("/api/settings", { method: "PUT", body: { renderLoad: b.dataset.load } });
+      S.boot.settings.renderLoad = b.dataset.load;
+      toast(`Bilgisayar yükü: ${LOAD_LABEL[b.dataset.load]}.`, "ok");
+      renderQueue(main);
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  }));
   $("#clear-done", main).onclick = async () => {
     try {
       await api("/api/queue/clear-finished", { method: "POST" });
@@ -695,7 +869,7 @@ function queueRow(it) {
       <div style="min-width:0">
         <div class="qtitle">${esc(it.title)}</div>
         <div class="qmeta">${esc(it.qualityLabel)} · ${esc(settingsChips(it.simId, it.settings).slice(0, 2).join(" · "))} · ${fmtDate(it.createdAt)}${it.elapsed ? ` · ${fmtElapsed(it.elapsed)}` : ""}</div>
-        ${showBar || it.status === "queued" ? `<div class="qstage">${esc(it.stage)}</div>` : ""}
+        ${showBar || it.status === "queued" ? `<div class="qstage">${esc(it.stage)}${it.status === "running" ? ` · %${it.progress}` : ""}${it.eta != null ? ` · kalan yaklaşık ${fmtElapsed(it.eta)}` : ""}</div>` : ""}
         ${showBar ? `<div class="bar ${it.status === "done" ? "ok" : ""}"><i style="width:${it.progress}%"></i></div>` : ""}
         ${it.error ? `<div class="qerr">${esc(it.error)}</div>` : ""}
       </div>
@@ -1001,6 +1175,11 @@ async function renderSystem(main) {
           <div class="seg" id="par">${[1, 2, 3].map((n) => `<button data-p="${n}" class="${st.settings.parallel === n ? "on" : ""}">${n}</button>`).join("")}</div>
           <div class="hint">Her üretim işlemciyi yoğun kullanır. Güçlü bilgisayarlarda 2 faydalı olabilir; 1 en güvenlisidir.</div>
         </div>
+        <div class="field">
+          <span class="label">Bilgisayar yükü</span>
+          <div class="seg" id="load">${S.boot.loads.map((l) => `<button data-l="${l.value}" class="${st.settings.renderLoad === l.value ? "on" : ""}">${LOAD_LABEL[l.value]} · ${l.workers} işçi</button>`).join("")}</div>
+          <div class="hint" id="load-hint">${esc(LOAD_HINT[st.settings.renderLoad] || "")} Düşük ve Normal'de render düşük öncelikle çalışır.</div>
+        </div>
         <button class="btn primary" id="sys-save">${icon("save", 16)} Kaydet</button>
         <div class="sec-title">Dosya konumları</div>
         <div class="kv" style="font-size:12.5px">
@@ -1011,14 +1190,21 @@ async function renderSystem(main) {
       </div>
     </div>`;
   let parallel = st.settings.parallel;
+  let renderLoad = st.settings.renderLoad;
+  main.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => {
+    renderLoad = b.dataset.l;
+    main.querySelectorAll("[data-l]").forEach((x) => x.classList.toggle("on", x === b));
+    $("#load-hint", main).textContent = `${LOAD_HINT[renderLoad]} Düşük ve Normal'de render düşük öncelikle çalışır.`;
+  }));
   main.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => {
     parallel = Number(b.dataset.p);
     main.querySelectorAll("[data-p]").forEach((x) => x.classList.toggle("on", x === b));
   }));
   $("#sys-save", main).onclick = async () => {
     try {
-      await api("/api/settings", { method: "PUT", body: { parallel } });
+      await api("/api/settings", { method: "PUT", body: { parallel, renderLoad } });
       S.boot.settings.parallel = parallel;
+      S.boot.settings.renderLoad = renderLoad;
       toast("Ayarlar kaydedildi.", "ok");
     } catch (e) {
       toast(e.message, "err");

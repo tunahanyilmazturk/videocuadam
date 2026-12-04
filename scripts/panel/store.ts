@@ -27,6 +27,8 @@ export type QueueItem = {
   output?: string;
   error?: string;
   batchId?: string;
+  /** render icin tahmini kalan sure (sn) */
+  eta?: number;
 };
 
 export type LibraryMeta = {
@@ -47,8 +49,14 @@ export type Template = {
   builtin?: boolean;
 };
 
+export type RenderLoad = "dusuk" | "normal" | "yuksek";
+
 export type AppSettings = {
   parallel: number;
+  /** render sirasinda bilgisayara binen yuk (Remotion isci sayisi + surec onceligi) */
+  renderLoad: RenderLoad;
+  /** duraklatildiginda yeni is baslatilmaz; calisan is devam eder */
+  paused: boolean;
   brandName: string;
   brandSignature: string;
 };
@@ -67,7 +75,7 @@ const EMPTY: State = {
   queue: [],
   library: {},
   templates: [],
-  settings: { parallel: 1, brandName: "", brandSignature: "" },
+  settings: { parallel: 1, renderLoad: "normal", paused: false, brandName: "", brandSignature: "" },
 };
 
 export const dataPath = (...p: string[]) => join(DATA_DIR, ...p);

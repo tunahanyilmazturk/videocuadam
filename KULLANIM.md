@@ -50,19 +50,24 @@ Soldaki menü bölümleri:
 
 - **Genel Bakış**: toplam video, kuyruk ve sistem durumu (CPU/RAM/disk gerçek değerlerdir).
 - **Yeni Video Oluştur**: simülasyonu seç, ayarları doldur, tek video ya da toplu üretim başlat. Şablon olarak kaydedebilirsin.
-- **Simülasyon Türleri**: hangi simülasyonların hazır olduğunu gösterir. Şu an yalnızca **Ülkelerin Top Yarışı** çalışır.
+- **Simülasyon Türleri**: hangi simülasyonların hazır olduğunu gösterir. Hazır olanlar: **Ülkelerin Top Yarışı**, **Hayatta Kalma Arenası**, **Fizik Dayanıklılık Testleri**.
 - **Parkur Editörü**: şu an salt okunur parkur listesi. Görsel düzenleyici henüz yok.
-- **Üretim Kuyruğu**: işleri izle, sırasını değiştir, iptal et, tekrar dene. Kuyruk panel kapanıp açılsa da korunur.
+- **Üretim Kuyruğu**: işleri izle, sırasını değiştir, iptal et, tekrar dene. Çalışan işte kalan süre tahmini görünür. **Kuyruğu duraklat** ile çalışan iş biter ama sıradaki başlamaz. **Bilgisayar yükü** buradan da değiştirilebilir. Kuyruk panel kapanıp açılsa da korunur.
 - **Video Kütüphanesi**: ara, favorilere ekle, yeniden adlandır, kapak üret, sosyal medya metni al, klasörde göster, sil.
 - **Hazır Şablonlar**: hazır ve kendi şablonların; bir şablonu forma uygulayabilirsin.
 - **Marka Ayarları**: marka adı ve imza (sosyal metinlerde kullanılır).
-- **Sistem Ayarları**: aynı anda çalışacak üretim sayısı (1–3).
+- **Sistem Ayarları**: aynı anda çalışacak üretim sayısı (1–3) ve **bilgisayar yükü**:
+  - **Düşük** (≈ çekirdek/6 işçi): render sürerken bilgisayar rahat kullanılır, render en uzun sürer. 8 GB RAM'li bilgisayarlarda önerilir.
+  - **Normal** (≈ çekirdek/2 işçi, en fazla 8): komut satırı varsayılanıyla aynı.
+  - **Hızlı** (çekirdek − 2 işçi): en hızlı, bu sırada bilgisayarı kullanmak zorlaşır.
+  - Düşük ve Normal'de render süreci "normalin altında" öncelikle başlatılır; Chrome ve ffmpeg bu önceliği devralır. Ayar bir sonraki üretimden itibaren geçerlidir.
 
 Notlar:
 
 - Panel sadece bu bilgisayardan erişilir (127.0.0.1). Durdurmak için terminalde Ctrl+C.
 - Kapak üretimi ve klasör açma için `ffmpeg` PATH'te olmalı (kapak için); video üretimi ffmpeg gerektirmez.
 - Sosyal medya metinleri şablon tabanlıdır, yapay zeka ile üretilmez.
+- **Fizik Dayanıklılık Testleri** formunda sağ üstte **Sonuç tahmini** kartı vardır: ayar değiştikçe (yaklaşık yarım saniyede) render etmeden hangi malzemenin dayanacağını, bardak durumunu ve tahmini video süresini gösterir. Video aynı hesabı kullanır; tahmin ile videodaki sonuç aynıdır. Geçersiz bir ayar burada hemen hata olarak görünür. Malzemeler tablo olarak düzenlenir; **Hazır setler** (ör. alüminyum veya ahşap kalınlık serisi) tek tıkla yüklenir.
 
 ## 2c. Hayatta Kalma Arenası (Last Ball Standing)
 
