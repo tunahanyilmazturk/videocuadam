@@ -1135,20 +1135,19 @@ function openPlayer(file, title) {
 }
 
 function openSocial(s) {
+  const tags = s.hashtags.join(" ");
+  const all = `${s.caption}\n\n${tags}`;
   const copyRow = (text, label = "Kopyala") => `<div class="copy-row"><div class="txt">${esc(text)}</div><button class="btn sm" data-copy="${esc(text)}">${icon("copy", 14)} ${label}</button></div>`;
   modal({
-    title: "Sosyal medya metinleri",
+    title: "Instagram metni",
     wide: true,
     body: `
-      <div class="note" style="margin-bottom:6px">Bu metinler yarışın verisinden şablonla üretilir. Yapay zekâ kullanılmaz; yayından önce kendin gözden geçir.</div>
-      <div class="sec-title">Başlık seçenekleri</div>
-      ${s.titles.map((t) => copyRow(t)).join("")}
-      <div class="sec-title">Instagram açıklaması</div>
-      ${copyRow(s.instagram, "Kopyala")}
-      <div class="sec-title">Hashtag önerileri</div>
-      ${copyRow(s.hashtags.join(" "))}
-      <div class="sec-title">İngilizce açıklama</div>
-      ${copyRow(s.english)}`,
+      <div class="note" style="margin-bottom:6px">İngilizce açıklama ve etiketler. Yapay zekâ kullanılmaz; yayından önce kendin gözden geçir.</div>
+      <div class="sec-title">Açıklama</div>
+      ${copyRow(s.caption)}
+      <div class="sec-title">Etiketler</div>
+      ${copyRow(tags)}
+      <div style="margin-top:14px;text-align:right"><button class="btn primary" data-copy="${esc(all)}">${icon("copy", 14)} Tümünü kopyala</button></div>`,
     actions: [{ label: "Kapat", value: true }],
     onMount: (root) => {
       root.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
