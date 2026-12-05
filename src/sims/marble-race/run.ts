@@ -35,7 +35,7 @@ export type RunData = {
   /** sabit satirda takip edilen yarisci (countries indeksi) */
   focus?: number;
   /** cevre dekoru (eski run dosyalarinda yok = studyo) */
-  world?: "studyo" | "sehir" | "kanyon";
+  world?: "studyo" | "sehir" | "kanyon" | "japonya";
   files: { marbles: string; camera: string; audio: string };
   stats: Record<string, unknown>;
 };

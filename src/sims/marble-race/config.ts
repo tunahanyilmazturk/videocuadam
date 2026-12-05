@@ -18,7 +18,7 @@ export const SEGMENT_TYPES = [
 ] as const;
 export type SegmentType = (typeof SEGMENT_TYPES)[number] | "start" | "finish";
 
-export type PaletteName = "candy" | "midnight" | "sunset" | "arctic" | "gala" | "neon" | "kanyon";
+export type PaletteName = "candy" | "midnight" | "sunset" | "arctic" | "gala" | "neon" | "kanyon" | "sakura";
 
 export type Palette = {
   name: PaletteName;
@@ -147,12 +147,28 @@ export const PALETTES: Record<PaletteName, Palette> = {
     keyLight: "#ffe0b8",
     rimLight: "#7fb7c9",
   },
+  /** Japonya alacakaranligi: sakura pembesi, torii kirmizisi, mürekkep grisi */
+  sakura: {
+    name: "sakura",
+    skyTop: "#2f3570",
+    skyBottom: "#ffc4cf",
+    fog: "#f2b9c6",
+    ground: "#5c7a44",
+    track: ["#f5ece0", "#d63a30", "#8a5a3c", "#e8b04e", "#fbf6ee"],
+    trackInner: "#fbf5ec",
+    metal: "#d9d2ca",
+    accent: "#ff5a64",
+    neon: "#ffc6d4",
+    glass: "#ffe6ee",
+    keyLight: "#fff0e4",
+    rimLight: "#ff9fb8",
+  },
 };
 
-/** parkurun gectigi dunya: studyo (bos sahne), gece sehri veya col kanyonu */
-export const WORLDS = ["studyo", "sehir", "kanyon"] as const;
+/** parkurun gectigi dunya: studyo (bos sahne), gece sehri, col kanyonu veya Japonya */
+export const WORLDS = ["studyo", "sehir", "kanyon", "japonya"] as const;
 export type World = (typeof WORLDS)[number];
-export const WORLD_NAMES: Record<World, string> = { studyo: "Stüdyo", sehir: "Neon Şehir", kanyon: "Kızıl Kanyon" };
+export const WORLD_NAMES: Record<World, string> = { studyo: "Stüdyo", sehir: "Neon Şehir", kanyon: "Kızıl Kanyon", japonya: "Japonya" };
 
 export type RaceStyle = "klasik" | "gala";
 

@@ -304,8 +304,6 @@ details.adv[open] > summary { margin-bottom: 14px; }
 
 /* sag sutun ekrana sabit; ekrandan uzunsa kendi icinde kayar */
 .preview-wrap { position: sticky; top: 92px; display: grid; gap: 16px; max-height: calc(100vh - 108px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-.planned-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 22px; font-size: 12.5px; }
-.planned-chip { padding: 3px 9px; border-radius: 99px; border: 1px dashed var(--line-2); color: var(--muted); }
 .phone { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 22px; background: #080b0d; border: 1px solid var(--line); overflow: hidden; box-shadow: var(--shadow); display: grid; place-items: center; }
 .phone video { width: 100%; height: 100%; object-fit: cover; }
 .phone .ph { text-align: center; padding: 24px; color: var(--muted); font-size: 13px; }

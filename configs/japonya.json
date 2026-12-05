@@ -1,0 +1,14 @@
+{
+  "video": { "targetDuration": 33 },
+  "marble-race": {
+    "marbleCount": 16,
+    "palette": "sakura",
+    "world": "japonya",
+    "presentation": { "style": "gala", "intro": 2.4, "focus": "" },
+    "track": {
+      "required": ["spiral", "pegDrop", "spinners", "platforms", "funnel"],
+      "weights": { "spiral": 1.3, "spinners": 1.3, "pegDrop": 1.2, "platforms": 1.2, "tunnel": 1, "stairs": 0.8, "hammers": 0.8, "jump": 0.8, "bumpers": 0.6 }
+    },
+    "camera": { "distanceScale": 1.35 }
+  }
+}

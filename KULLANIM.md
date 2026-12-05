@@ -83,12 +83,13 @@ Notlar:
 |---|---|---|
 | Neon Şehir | Gece, ışıklı binalar, neon zemin ızgarası | Tampon alanı (pinball), basamaklar, döner kollar |
 | Kızıl Kanyon | Gün batımı, katmanlı kaya kuleleri, kum | Basamaklar, büyük atlama, sarkaç çekiçler, plinko |
+| Japonya | Alacakaranlık, sakura ağaçları, torii kapıları, pagodalar, yaprak yağmuru; girişte Fuji ve kırmızı güneş çizimi | Spiral, plinko, döner kollar, platformlar, huni |
 | Stüdyo | Sade karanlık sahne | Klasik karışım |
 | Rastgele (varsayılan) | Seed'e göre yukarıdakilerden biri | — |
 
 **Takip edilen ülke** (gelişmiş ayar) varsayılan olarak **Yok**: hiçbir ülke ayrı satırda veya özel kartla öne çıkarılmaz, bayrak sırası da her yarışta karışır. Türkiye yine her yarışta yer alır. Bir ülke seçilirse o ülke sıralamada sabit satırda görünür.
 
-Kazanan yine tamamen fizik motorundan gelir; stil ve dünya sonucu değiştirmez. Komut satırından: `npm run produce -- --seed neon-2 --config configs/neon-sehir.json --concurrency 4` (diğer hazır ayarlar: `configs/kizil-kanyon.json`, `configs/gala-ulkeler.json`).
+Kazanan yine tamamen fizik motorundan gelir; stil ve dünya sonucu değiştirmez. Komut satırından: `npm run produce -- --seed neon-2 --config configs/neon-sehir.json --concurrency 4` (diğer hazır ayarlar: `configs/kizil-kanyon.json`, `configs/japonya.json`, `configs/gala-ulkeler.json`).
 
 ## 2c. Hayatta Kalma Arenası (Last Ball Standing)
 

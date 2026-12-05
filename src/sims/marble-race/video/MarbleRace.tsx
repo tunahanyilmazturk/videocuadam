@@ -9,7 +9,7 @@ import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig } from
 import { MeshPhysicalMaterial } from "three";
 import { simTimeAt } from "../../../core/timeline";
 import { beatPulse, dramaTimes, leadPunch } from "../drama";
-import { rankAt } from "../run";
+import { CAM_STRIDE, rankAt } from "../run";
 import { Celebration3D } from "./Celebration3D";
 import { GalaCelebrationHud, GalaRaceHud } from "./GalaHud";
 import { Scenery } from "./Scenery";
@@ -19,6 +19,11 @@ import { MaterialLibrary } from "./materials";
 import { Atmosphere, CameraRig, camFocus, Dust, Lights, Marbles, Track } from "./RaceScene";
 
 export type MarbleRaceProps = { runId: string };
+
+const camPosAt = (camera: Float32Array, frame: number): [number, number, number] => {
+  const o = Math.min(frame, camera.length / CAM_STRIDE - 1) * CAM_STRIDE;
+  return [camera[o], camera[o + 1], camera[o + 2]];
+};
 
 export const MarbleRace: React.FC<MarbleRaceProps> = ({ runId }) => {
   const loaded = useAsset("run verisi", () => loadRun(runId), [runId]);
@@ -104,8 +109,8 @@ const Scene: React.FC<{ loaded: NonNullable<Awaited<ReturnType<typeof loadRun>>>
           />
         ) : (
           <>
-            <Atmosphere palette={run.palette} fogNear={run.world && run.world !== "studyo" ? 26 : 22} fogFar={run.world === "sehir" ? 120 : run.world === "kanyon" ? 140 : 85} />
-            <Scenery run={run} />
+            <Atmosphere palette={run.palette} fogNear={run.world && run.world !== "studyo" ? 26 : 22} fogFar={run.world === "sehir" ? 120 : run.world === "kanyon" ? 140 : run.world === "japonya" ? 150 : 85} />
+            <Scenery run={run} frame={frame} focus={focus} camPos={camPosAt(camera, frame)} />
             <Lights palette={run.palette} focus={focus} />
             <Track run={run} t={t} lib={lib} />
             <Marbles run={run} sample={sample} materials={marbleMats} leader={order[0]} frame={frame} />

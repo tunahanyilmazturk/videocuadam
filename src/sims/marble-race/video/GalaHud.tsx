@@ -290,6 +290,7 @@ const IntroOverlay: React.FC<{ run: RunData; k: number; len: number; gold: strin
   return (
     <div style={{ position: "absolute", inset: 0, fontFamily: FONT, color: IVORY }}>
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,4,7,0.86) 0%, rgba(3,4,7,0.55) 42%, rgba(3,4,7,0.72) 100%)" }} />
+      {run.world === "japonya" ? <JapanBackdrop k={k} len={len} /> : null}
       <div style={{ position: "absolute", left: 0, right: 0, top: 230, textAlign: "center", opacity: a, transform: `translateY(${(1 - a) * -30}px)` }}>
         {run.world && run.world !== "studyo" ? (
           <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 10, color: gold, marginBottom: 14 }}>{WORLD_NAMES[run.world].toLocaleUpperCase("tr")} KUPASI</div>
@@ -353,6 +354,83 @@ const IntroOverlay: React.FC<{ run: RunData; k: number; len: number; gold: strin
         </div>
       ) : null}
     </div>
+  );
+};
+
+// ------------------------------------------------------------------ dunya giris arka plani
+/** Japonya girisi: alacakaranlik gogu, kirmizi gunes, karli Fuji, sis, torii ve dusen yapraklar */
+const JapanBackdrop: React.FC<{ k: number; len: number }> = ({ k, len }) => {
+  const op = ease(k / 0.35) * (1 - clamp01((k - (len - 0.12)) / 0.12));
+  const rise = (1 - ease(k / 0.9)) * 70;
+  const petals = Array.from({ length: 22 }, (_, i) => {
+    const x0 = (i * 397) % 1080;
+    const y0 = (i * 613) % 1920;
+    const sp = 140 + ((i * 53) % 90);
+    const y = (((y0 + k * sp) % 2000) + 2000) % 2000 - 40;
+    const x = x0 + Math.sin(k * 1.6 + i) * 28 + k * 30;
+    const r = 7 + (i % 4) * 2.2;
+    return <ellipse key={i} cx={x} cy={y} rx={r} ry={r * 0.62} transform={`rotate(${(k * 90 + i * 37) % 360} ${x} ${y})`} fill={i % 3 ? "#ffc3d2" : "#fff1f5"} opacity={0.85} />;
+  });
+  return (
+    <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: "absolute", inset: 0, opacity: op }}>
+      <defs>
+        <linearGradient id="jp-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#141a3f" />
+          <stop offset="0.45" stopColor="#3a3c78" />
+          <stop offset="0.72" stopColor="#d98aa6" />
+          <stop offset="1" stopColor="#ffc9cf" />
+        </linearGradient>
+        <radialGradient id="jp-glow">
+          <stop offset="0" stopColor="#ff6b6b" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#ff6b6b" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="jp-fuji" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7b7fbe" />
+          <stop offset="1" stopColor="#33366a" />
+        </linearGradient>
+        <linearGradient id="jp-mist" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd6e0" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#ffd6e0" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#ffd6e0" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="1080" height="1920" fill="url(#jp-sky)" opacity={0.9} />
+      <g transform={`translate(0 ${rise})`}>
+        <circle cx="540" cy="900" r="360" fill="url(#jp-glow)" />
+        <circle cx="540" cy="900" r="215" fill="#ff4a57" />
+      </g>
+      <path d="M -90 1440 Q 330 1090 452 872 L 628 872 Q 750 1090 1170 1440 Z" fill="url(#jp-fuji)" />
+      <path d="M 452 872 L 628 872 Q 662 925 694 968 L 658 952 L 626 996 L 590 955 L 545 1006 L 503 953 L 466 992 L 428 956 L 388 972 Q 420 925 452 872 Z" fill="#f6f0f6" />
+      <rect x="0" y="1150" width="1080" height="200" fill="url(#jp-mist)" />
+      <path d="M 0 1500 Q 180 1400 360 1460 Q 560 1370 760 1450 Q 930 1390 1080 1440 L 1080 1920 L 0 1920 Z" fill="#262a55" />
+      <rect x="0" y="1330" width="1080" height="160" fill="url(#jp-mist)" />
+      {/* torii silueti */}
+      <g fill="#c7303a" opacity={0.95}>
+        <rect x="118" y="1540" width="22" height="250" />
+        <rect x="268" y="1540" width="22" height="250" />
+        <rect x="92" y="1588" width="224" height="16" />
+        <path d="M 66 1528 Q 204 1546 342 1528 L 346 1550 Q 204 1566 62 1550 Z" />
+        <rect x="80" y="1514" width="248" height="14" fill="#1b1c2e" />
+      </g>
+      {/* sakura dali */}
+      <g>
+        <path d="M 1080 1520 Q 960 1560 880 1640 Q 830 1690 760 1700" stroke="#2a1b1e" strokeWidth="14" fill="none" strokeLinecap="round" />
+        <path d="M 930 1600 Q 900 1560 860 1550" stroke="#2a1b1e" strokeWidth="8" fill="none" strokeLinecap="round" />
+        {[
+          [1040, 1510, 26],
+          [990, 1545, 30],
+          [930, 1590, 24],
+          [870, 1545, 22],
+          [880, 1640, 26],
+          [800, 1690, 22],
+          [760, 1705, 18],
+          [1000, 1600, 20],
+        ].map(([x, y, r], i) => (
+          <circle key={i} cx={x} cy={y} r={r} fill={i % 2 ? "#ffb3c6" : "#ffd3de"} />
+        ))}
+      </g>
+      {petals}
+    </svg>
   );
 };
 

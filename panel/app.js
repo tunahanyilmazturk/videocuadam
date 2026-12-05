@@ -339,7 +339,6 @@ async function renderNew(main) {
           <div class="d">${esc(s.description)}</div>
         </button>`).join("")}
     </div>
-    ${sims.some((s) => s.status !== "ready") ? `<div class="planned-line"><span class="muted">Yakında:</span> ${sims.filter((s) => s.status !== "ready").map((s) => `<span class="planned-chip">${esc(s.title)}</span>`).join("")}</div>` : ""}
     <div class="two-col">
       <div class="card card-pad" id="form-card"></div>
       <div class="preview-wrap">
@@ -752,15 +751,14 @@ async function saveTemplate() {
 // ---------------------------------------------------------------- simulasyon turleri
 async function renderSims(main) {
   main.innerHTML = `
-    <div class="page-head"><div><h2>Simülasyon türleri</h2><p>Her tür bağımsız bir modül. Yalnızca "Hazır" olanlar üretilebilir; diğerleri geliştirme aşamasında.</p></div></div>
+    <div class="page-head"><div><h2>Simülasyon türleri</h2><p>Her tür bağımsız bir modül.</p></div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
-      ${S.boot.sims.map((s) => `
+      ${S.boot.sims.filter((s) => s.status === "ready").map((s) => `
         <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px">
-          <div class="between"><div class="simcard-ic">${icon(s.status === "ready" ? "zap" : "clock", 20)}</div>${s.status === "ready" ? `<span class="badge ready">Hazır</span>` : `<span class="badge planned">Yakında</span>`}</div>
+          <div class="between"><div class="simcard-ic">${icon("zap", 20)}</div><span class="badge ready">Hazır</span></div>
           <div><div style="font-weight:650;font-size:15px">${esc(s.title)}</div><div class="muted" style="margin-top:4px">${esc(s.description)}</div></div>
-          ${s.status === "ready"
-            ? `<div class="hint" style="margin:0">${s.fields.length} ayar · tek video ve toplu üretim</div><button class="btn primary" data-new="${s.id}" style="margin-top:auto;align-self:flex-start">${icon("plus", 16)} Bu türle video</button>`
-            : `<div class="hint" style="margin:0">Henüz geliştirilmedi. Bu tür için video üretilemez.</div>`}
+          <div class="hint" style="margin:0">${s.fields.length} ayar · tek video ve toplu üretim</div>
+          <button class="btn primary" data-new="${s.id}" style="margin-top:auto;align-self:flex-start">${icon("plus", 16)} Bu türle video</button>
         </div>`).join("")}
     </div>`;
   $$("[data-new]", main).forEach((b) => (b.onclick = () => {

@@ -107,6 +107,7 @@ export const SIMS: SimDef[] = [
           { value: "rastgele", label: "Rastgele (her videoda farklı)" },
           { value: "sehir", label: "Neon Şehir (gece, binalar, tamponlar)" },
           { value: "kanyon", label: "Kızıl Kanyon (gün batımı, kayalar, basamaklar)" },
+          { value: "japonya", label: "Japonya (sakura, torii, Fuji)" },
           { value: "studyo", label: "Stüdyo (sade sahne)" },
         ],
         def: "rastgele",
@@ -196,16 +197,6 @@ export const SIMS: SimDef[] = [
       ...durabilityFields(),
     ],
   },
-  { id: "colored-balls", title: "Renkli Toplar", status: "planned", description: "Renk gruplarının yarışı.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "team-logo", title: "Takım ve Logo Yarışı", status: "planned", description: "Özel takım ve logo ile yarış.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "elimination", title: "Eleme Yarışı", status: "planned", description: "Son top kalana kadar eleme.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "spiral-tower", title: "Spiral Kule Yarışı", status: "planned", description: "Kuleden inen yarış.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "domino", title: "Domino Zinciri", status: "planned", description: "Zincirleme reaksiyon.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "geometry-loop", title: "Geometrik Döngüler", status: "planned", description: "Sonsuz döngü animasyonları.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "one-vs-thousand", title: "1 vs 1000", status: "planned", description: "Tek nesneye karşı binlerce nesne.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "destruction", title: "Ezilme ve Parçalanma", status: "planned", description: "Çarpışma ve parçalanma.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "fluid", title: "Renkli Sıvı", status: "planned", description: "Akışkan simülasyonu.", fields: [], note: "Henüz geliştirilmedi." },
-  { id: "kinetic", title: "Mekanik ve Kinetik", status: "planned", description: "Tatmin edici mekanizmalar.", fields: [], note: "Henüz geliştirilmedi." },
 ];
 
 export const readySims = () => SIMS.filter((s) => s.status === "ready");
@@ -335,7 +326,8 @@ export const buildConfig = (simId: string, s: Record<string, unknown>) => {
 };
 
 /** Dunya hazir ayarlari: palet ve engel karisimi (fizik kurallari her dunyada aynidir). */
-const WORLD_PRESETS: Record<"studyo" | "sehir" | "kanyon", { palette: string; track?: { required: string[]; weights: Record<string, number> } }> = {
+type WorldId = "studyo" | "sehir" | "kanyon" | "japonya";
+const WORLD_PRESETS: Record<WorldId, { palette: string; track?: { required: string[]; weights: Record<string, number> } }> = {
   studyo: { palette: "gala" },
   sehir: {
     palette: "neon",
@@ -351,13 +343,20 @@ const WORLD_PRESETS: Record<"studyo" | "sehir" | "kanyon", { palette: string; tr
       weights: { stairs: 1.5, jump: 1.4, hammers: 1.2, tunnel: 1, platforms: 1, bumpers: 0.8, spiral: 0.8 },
     },
   },
+  japonya: {
+    palette: "sakura",
+    track: {
+      required: ["spiral", "pegDrop", "spinners", "platforms", "funnel"],
+      weights: { spiral: 1.3, spinners: 1.3, pegDrop: 1.2, platforms: 1.2, tunnel: 1, stairs: 0.8, hammers: 0.8, jump: 0.8, bumpers: 0.6 },
+    },
+  },
 };
 
-const resolveWorld = (w: string, seed: string): "studyo" | "sehir" | "kanyon" => {
-  if (w === "sehir" || w === "kanyon" || w === "studyo") return w;
+const resolveWorld = (w: string, seed: string): WorldId => {
+  if (w === "sehir" || w === "kanyon" || w === "studyo" || w === "japonya") return w;
   // rastgele: seed'e bagli, ayni seed ayni dunyayi verir
   const h = [...seed].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  return (["sehir", "kanyon", "studyo"] as const)[h % 3];
+  return (["sehir", "kanyon", "studyo", "japonya"] as const)[h % 4];
 };
 
 export const slugify =(s: string) => s.toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");

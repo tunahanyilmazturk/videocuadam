@@ -93,6 +93,7 @@ export const computeCamera = (opts: {
   };
 
   let lastSide = 1;
+  let prevMode = "";
   for (let f = 0; f < frames; f++) {
     const vt = f / fps;
     const { t, part } = simTimeAt(timeline, vt);
@@ -122,8 +123,21 @@ export const computeCamera = (opts: {
     const seg = segmentAt(track, leadS);
     const nearFinish = leadS > track.finishS - 9 || t >= winnerT - 1;
     const type: SegmentType = nearFinish ? "finish" : seg.type;
+    // plinko cikisi: kanal panonun altindan arkaya cikar; lider kanala inince
+    // kamera cikisin otesine gecip geriye bakar. Bu cekim plinko bittikten sonra
+    // da 2.5 m surer (takip kamerasi henuz panonun arkasinda kalacakti).
+    const segIdx = track.segments.indexOf(seg);
+    const segNext = track.segments[segIdx + 1];
+    const segPrev = track.segments[segIdx - 1];
+    const pegSeg = type === "pegDrop" ? seg : !nearFinish && segPrev?.type === "pegDrop" && leadS - seg.sStart < 2.5 ? segPrev : null;
+    const pegExit = !!pegSeg?.anchor && (pegSeg !== seg || leadS > (segNext?.sStart ?? track.finishS) - 4.6);
+    const mode = pegExit ? "pegExit" : type;
+    // plinko'ya giris/cikista sert kesme: kamera panodan/kutudan gecmez,
+    // yeni bolumun ayarlari karisim olmadan hemen uygulanir
+    const cut = (prevMode === "pegDrop" || prevMode === "pegExit") && mode !== prevMode;
+    prevMode = mode;
     const pr = PRESETS[type];
-    const k = smooth(type === "finish" ? 0.5 : 0.9);
+    const k = cut ? 1 : smooth(type === "finish" ? 0.5 : 0.9);
     presetVec = {
       along: presetVec.along + (pr.along - presetVec.along) * k,
       up: presetVec.up + (pr.up - presetVec.up) * k,
@@ -142,7 +156,18 @@ export const computeCamera = (opts: {
 
     let desiredPos: V;
     let desiredTgt: V;
-    if (type === "finish") {
+    if (pegExit && pegSeg) {
+      // cikis kanalinin ustunden, ileriden geriye bakan yuksek aci: panonun alt
+      // kenari gorus cizgisinin ustunde kalir
+      const c = pegSeg.anchor as V;
+      const yaw = pegSeg.yaw ?? 0;
+      const hx: V = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      // lider yaklastikca kamera onunde geri cekilir (lider kameranin altindan gecmesin)
+      const a = (focus[0] - c[0]) * hx[0] + (focus[2] - c[2]) * hx[2];
+      const ex = add(c, mul(hx, Math.max(5.6, a + 3.2)));
+      desiredPos = [ex[0], focus[1] + 5, ex[2]];
+      desiredTgt = focus;
+    } else if (type === "finish") {
       const sl = part.phase === "slowmo" ? 0.72 : 1;
       desiredPos = add(add(add(finishPos, mul(finL, -pr.side * sl * ds)), [0, pr.up * sl * ds, 0]), mul(finT, pr.along * ds));
       desiredTgt = lerp(finishPos, focus, part.phase === "slowmo" ? 0.55 : 0.7);
@@ -184,13 +209,13 @@ export const computeCamera = (opts: {
     }
 
     // --- yumusatma
-    if (!camPos) {
+    if (!camPos || cut) {
       camPos = desiredPos;
       camTgt = desiredTgt;
     } else {
       const fast = part.phase === "slowmo" ? 0.5 : type === "finish" ? 0.45 : 0.32;
       camPos = lerp(camPos, desiredPos, smooth(fast));
-      camTgt = lerp(camTgt, desiredTgt, smooth(0.14));
+      camTgt = mode === "pegExit" ? lerp(camTgt, desiredTgt, smooth(0.05)) : lerp(camTgt, desiredTgt, smooth(0.14));
     }
 
     // --- lider degisimi zoom'u ve sarsinti
